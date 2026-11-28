@@ -1,20 +1,17 @@
-// The parts of the processor's rule context (Sätteri's mdast visitor) the rules use.
-interface RuleContext {
-  readonly fileURL: URL | undefined;
-  parent(node: unknown): { type: string; children: readonly unknown[] } | undefined;
-  replaceNode(node: unknown, replacement: unknown[]): void;
-  setProperty(node: unknown, key: string, value: unknown): void;
-}
+import type { SatteriProcessorOptions } from '@astrojs/markdown-satteri';
 
-export declare const lineBreaks: {
-  name: string;
-  text(node: { value: string }, ctx: RuleContext): void;
-};
+// One entry of the processor's `mdastPlugins` option, as the processor itself types it.
+type Entry = NonNullable<SatteriProcessorOptions['mdastPlugins']>[number];
+// A rule: an entry in its object form (a name, and a handler for each kind of node it reads).
+// The type is the processor's own, so a rule here and the processor a site installs cannot
+// disagree unnoticed.
+type Rule = Exclude<Entry, Function | readonly unknown[] | null | undefined | false>;
+// A rule that has these handlers, each typed as the processor types it.
+type RuleWith<Handler extends keyof Rule> = Rule & { [H in Handler]-?: NonNullable<Rule[H]> };
 
-export declare const noRawHtml: {
-  name: string;
-  html(node: { value: string }, ctx: RuleContext): void;
-};
+export declare const lineBreaks: RuleWith<'text'>;
+
+export declare const noRawHtml: RuleWith<'before' | 'html'>;
 
 // An image that is a figure, as the Markdown wrote it, and the path of its document.
 export interface FigureImage {
@@ -33,8 +30,4 @@ export interface Figure {
   height: number;
 }
 
-export declare function figures(figure: (image: FigureImage) => Figure): {
-  name: string;
-  image(node: { url: string; alt: string | null; title: string | null }, ctx: RuleContext): void;
-  imageReference(node: { alt: string | null; label?: string | null; identifier: string }, ctx: RuleContext): void;
-};
+export declare function figures(figure: (image: FigureImage) => Figure): RuleWith<'before' | 'image' | 'imageReference'>;
