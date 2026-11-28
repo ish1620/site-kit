@@ -52,7 +52,8 @@ general-purpose package.
   the sites.
 - `site-kit/routes`: `robotsTxt()` and `langRedirect()` for `/robots.txt` and `/lang-redirect.js`
   (which sites need the second: `langRedirect()`'s comment).
-- `site-kit/markdown`: rules for a site's Markdown processor (Markdown files, not MDX):
+- `site-kit/markdown`: rules for Astro's Sätteri Markdown processor (`@astrojs/markdown-satteri`,
+  which the site installs), written for a site's Markdown files, not for MDX:
   `lineBreaks` keeps single line breaks; `noRawHtml` stops the build on raw HTML in a text;
   `figures(figure)` makes each image on a line of its own (a blank line before and after) the
   figure the site's `figure({ src, alt, title, file })` describes, and stops the build on an image
