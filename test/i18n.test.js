@@ -1,7 +1,7 @@
-// Tests for the address helpers in src/i18n.js. Run with `npm test`.
+// Tests for src/i18n.js: the address helpers and the kit's words. Run with `npm test`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defineLocales } from '../src/i18n.js';
+import { LANGUAGES, defineLocales } from '../src/i18n.js';
 
 const i18n = defineLocales({ locales: ['en', 'es', 'ja', 'zh'], defaultLocale: 'en' });
 
@@ -28,6 +28,15 @@ test('another default language has no prefix of its own', () => {
     { params: { lang: 'en' }, props: { lang: 'en' } },
   ]);
   assert.deepEqual(ja.alternatesOf('about'), { ja: '/about/', en: '/en/about/' });
+});
+
+test("every language has every one of the kit's words, none empty", () => {
+  const keys = Object.keys(LANGUAGES.en.ui).sort();
+  assert.ok(keys.includes('lanesNav'));
+  for (const [code, language] of Object.entries(LANGUAGES)) {
+    assert.deepEqual(Object.keys(language.ui).sort(), keys, code);
+    for (const key of keys) assert.ok(language.ui[key].trim(), `${code} ${key}`);
+  }
 });
 
 test('each language is named in itself, Chinese as 中文', () => {

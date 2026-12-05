@@ -7,6 +7,8 @@ export interface KitUI {
   pages: string;
   previousPage: string;
   nextPage: string;
+  /** What screen readers call the lane row: a site passes it as LaneRow's `label`. */
+  lanesNav: string;
   /** The not-found page's message, and the name of its link to the language's home. */
   notFound: string;
   home: string;

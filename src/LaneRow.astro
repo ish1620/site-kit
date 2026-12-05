@@ -4,7 +4,8 @@
 // opening the full list). Not sticky: it leaves with the page as it scrolls.
 // - The site passes the lanes (`lanes`: href, label, current), the picker's label for this page
 //   (`picker`: the current lane's, or the site's own word) and the row's name for screen readers
-//   (`label`, on both lists). The current lane is a link marked aria-current="page", underlined.
+//   (`label`, on both lists: KIT_UI's lanesNav in the page's language, or the site's own word).
+//   The current lane is a link marked aria-current="page", underlined.
 // - `lang`: the language the lane labels are written in, when it isn't the page's (a site that
 //   keeps its lane names in English on every page). It goes on each lane link and on the picker's
 //   label, never on the lists, whose name for screen readers is in the page's language. Without
