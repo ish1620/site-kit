@@ -31,6 +31,9 @@ general-purpose package.
   site's CSS guesses: it shows the picker below the narrowest window its row fits, with
   `@media (width < …) { .kit-lane-row:not([data-lanes]) .kit-lanes { height: 0; visibility: hidden;
   overflow: hidden } .kit-lane-row:not([data-lanes]) .kit-lane-picker { display: block } }`.
+- `site-kit/LaneMenu.astro`: a menu in the lane row, in LaneRow's slot: its name (dark and
+  underlined when the page is under it, `current`) opens a panel the site fills with its links or
+  a grid of them; in the row the panel hangs under the name, in the picker it unfolds in place.
 - Menus: the drop-down, the lane picker and any `<details data-kit-menu>` of the site's close on a
   press outside them and on Escape (the innermost first, the focus back on its summary), and when a
   link in them is chosen.
@@ -65,7 +68,7 @@ general-purpose package.
 ## Look
 
 The blocks use the site's `--paper`, `--ink` and `--ink-muted`, `--ink-faint` on a site with
-language links or the drop-down, and these:
+language links, the drop-down or a lane menu, and these:
 
 | Variable | Sets | Default |
 |---|---|---|
@@ -114,6 +117,9 @@ language links or the drop-down, and these:
 | `--kit-lane-underline-thickness` | its thickness (`auto`: the font's own) | 1px |
 | `--kit-lane-hover` | a lane's colour on hover | `--ink` |
 | `--kit-lane-picker-end` | space under the picker's open list | .5rem |
+| `--kit-lane-menu-pad` | a lane menu's panel: padding above and below | .35rem |
+| `--kit-lane-menu-bg` | its background | `--paper` |
+| `--kit-lane-menu-border` | its border | 1px solid `--ink-faint` |
 | `--kit-skip-size` | skip link's text size | .875rem |
 | `--kit-pager-item-width` | each page number's minimum width | 2.25rem |
 | `--kit-pager-underline-offset` | current page's underline gap | .3em |

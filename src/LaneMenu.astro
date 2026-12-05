@@ -1,0 +1,61 @@
+---
+// A menu in the lane row, in LaneRow's slot: the browser's own <details>, its name and a panel the
+// site fills. In the row its panel hangs under its name, over the page, and never widens the row;
+// in the picker it unfolds in place. LaneRow renders its slot once and places it in both lists, so
+// one menu here is drawn twice.
+// - `name`: what the menu shows (on a page under it, that page's lane, say).
+// - `current`: this page is under the menu: its name is dark and underlined like the current lane.
+// - `lang`: the language the name is written in, when it isn't the page's (as LaneRow's).
+// - The panel's contents go in the slot: links, or a grid of them; the site marks the link to the
+//   page it's on aria-current="page" and lays the panel out with its own rules.
+// - It is a menu (data-kit-menu): LaneRow's menus.js closes it on a press outside, on Escape (before
+//   the picker around it) and when a link in it is chosen.
+// The look comes from the lane row's variables and the site's CSS variables (--kit-lane-menu-*,
+// listed in README.md). Other attributes (a class naming the menu) go onto <details>.
+
+interface Props {
+  name: string;
+  current?: boolean;
+  lang?: string;
+  class?: string;
+  [attribute: string]: unknown;
+}
+
+const { name, current = false, lang, class: className, ...attributes } = Astro.props;
+---
+
+<details class:list={['kit-lane-menu', className]} data-kit-menu data-current={current ? '' : undefined} {...attributes}>
+  <summary><span lang={lang}>{name}</span><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5 6 8l3.5-3.5" /></svg></summary>
+  <div class="kit-lane-menu-panel"><slot /></div>
+</details>
+
+<style is:global>
+  .kit-lane-menu { flex: none; }
+  /* The name: a lane's colours, the chevron beside it. In the picker it takes the list's width,
+     placed as the lanes are (--kit-lane-align). */
+  .kit-lane-menu > summary {
+    display: inline-flex; align-items: center; justify-content: var(--kit-lane-align, start); gap: .4rem;
+    min-height: 44px; color: var(--ink-muted); cursor: pointer; list-style: none;
+  }
+  .kit-lane-menu > summary::-webkit-details-marker { display: none; }
+  .kit-lane-menu[open] > summary, .kit-lane-menu[data-current] > summary { color: var(--ink); }
+  .kit-lane-menu[data-current] > summary > span {
+    text-decoration-line: underline;
+    text-decoration-thickness: var(--kit-lane-underline-thickness, 1px);
+    text-underline-offset: var(--kit-lane-underline-offset, .4em);
+  }
+  .kit-lane-menu[open] > summary > svg { transform: rotate(180deg); }
+  @media (hover: hover) {
+    .kit-lane-menu > summary:hover { color: var(--kit-lane-hover, var(--ink)); }
+  }
+  .kit-lane-picker .kit-lane-menu > summary { display: flex; }
+  /* In the row the panel hangs from its menu: where along it (left, right, a minimum width) is the
+     site's, so it ends inside the row. */
+  .kit-lanes .kit-lane-menu { position: relative; }
+  .kit-lanes .kit-lane-menu-panel {
+    position: absolute; top: 100%; z-index: 1;
+    padding-block: var(--kit-lane-menu-pad, .35rem);
+    background: var(--kit-lane-menu-bg, var(--paper));
+    border: var(--kit-lane-menu-border, 1px solid var(--ink-faint));
+  }
+</style>
