@@ -15,7 +15,8 @@ general-purpose package.
   language version's front matter matches the original's, apart from the translated fields). They
   work on the entries the site passes in.
 - `site-kit/SiteHead.astro`: the tags a page's `<head>` starts with (title, description, icons,
-  canonical, hreflang, link previews with an optional description of the image, JSON-LD).
+  canonical, hreflang, an optional RSS feed link, link previews with an optional description of the
+  image, JSON-LD).
 - `site-kit/SkipLink.astro`: "Skip to content", shown on keyboard focus.
 - `site-kit/SiteHeader.astro`: a sticky header; the slot is the site's name or logo, the language
   links sit on the right (a site with one language has none). A site that fills its `languages`
@@ -56,6 +57,9 @@ general-purpose package.
   the sites.
 - `site-kit/routes`: `robotsTxt()` and `langRedirect()` for `/robots.txt` and `/lang-redirect.js`
   (which sites need the second: `langRedirect()`'s comment).
+- `site-kit/feed`: `feedPath()` for a language's feed address (`/rss.xml`, `/es/rss.xml`) and
+  `feedOptions()` for the options a site's `src/pages/[...lang]/rss.xml.ts` passes to `rss()` from
+  `@astrojs/rss` (which the site installs).
 - `site-kit/markdown`: rules for Astro's Sätteri Markdown processor (`@astrojs/markdown-satteri`,
   which the site installs), written for a site's Markdown files, not for MDX:
   `lineBreaks` keeps single line breaks; `noRawHtml` stops the build on raw HTML in a text;

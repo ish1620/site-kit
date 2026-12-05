@@ -1,14 +1,16 @@
 ---
 // The tags every page's <head> starts with: the basics (charset, viewport, title, description,
 // robots, theme colour), icons, the address search engines should use (canonical), the page's
-// other languages (hreflang and x-default), the sitemap link, link previews (Open Graph and X
-// cards) and structured data (JSON-LD). The site keeps <html> and <head> in its own layout and
-// puts this first inside <head>, then anything of its own (font preloads, a feed link).
+// other languages (hreflang and x-default), the sitemap link, an optional RSS feed link (feed),
+// link previews (Open Graph and X cards) and structured data (JSON-LD). The site keeps <html> and
+// <head> in its own layout and puts this first inside <head>, then anything of its own (font
+// preloads).
 //
 // Needs in public/: favicon.svg, favicon.ico (32×32) and apple-touch-icon.png (unless icons={false}).
 // A site with more than one language also needs src/pages/lang-redirect.js.ts (routes.js), unless
 // langRedirect={false}; a one-language site never loads that script.
 import type { Locales } from './i18n.js';
+import { feedPath } from './feed.js';
 
 interface Props {
   i18n: Locales<any>;
@@ -36,11 +38,15 @@ interface Props {
   jsonLd?: Record<string, unknown>;
   icons?: boolean;
   langRedirect?: boolean;
+  // The link to the page's language's RSS feed (feedPath() in feed.js), for a site with
+  // src/pages/[...lang]/rss.xml.ts; off by default.
+  feed?: boolean;
 }
 
 const {
   i18n, lang, siteName, title, titleSeparator = ' | ', description, alternates = {}, image,
   type = 'website', publishedTime, noindex, themeColor, jsonLd, icons = true, langRedirect = true,
+  feed = false,
 } = Astro.props;
 const { LOCALES, DEFAULT_LOCALE, LANG_TAG, OG_LOCALE, localePath } = i18n;
 
@@ -81,6 +87,7 @@ const loadsLangRedirect = langRedirect && LOCALES.length > 1 && isDefaultHome;
 ))}
 {defaultHref && <link rel="alternate" hreflang="x-default" href={new URL(defaultHref, Astro.site).href} />}
 <link rel="sitemap" href="/sitemap-index.xml" />
+{feed && <link rel="alternate" type="application/rss+xml" title={siteName} href={feedPath(i18n, lang)} />}
 
 {/* Link previews in messaging apps and social sites (Open Graph; X reads the twitter:* tags). */}
 <meta property="og:type" content={type} />
