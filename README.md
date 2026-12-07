@@ -10,10 +10,11 @@ general-purpose package.
   (`localePath()`, `langParam()`, `staticPaths()` for a page in every language, `alternatesOf()`
   for the same page's other languages) and the sitemap's language settings.
 - `site-kit/content`: for content kept in one folder per language (`<lang>/<slug>.md`):
-  `langOf()`, `slugOf()`, `isScheduled()`, `languagesOf()`, and two build checks:
-  `checkPublishDates()` (a date has a time and a time zone) and `checkTranslations()` (every
-  language version's front matter matches the original's, apart from the translated fields). They
-  work on the entries the site passes in.
+  `langOf()`, `slugOf()`, `isScheduled()`, `languagesOf()` and `checkTranslations()` (every
+  language version's front matter matches the original's, apart from the translated fields)
+  work on the entries the site passes in. `isDateAlone()` is true for a Date that is a whole
+  day in UTC, for a schema's check. `isoDate()` writes it as `2026-12-01`, for `<time datetime>`,
+  structured data and the publish block.
 - `site-kit/SiteHead.astro`: the tags a page's `<head>` starts with (title, description, icons,
   canonical, hreflang, an optional RSS feed link, link previews with an optional description of the
   image, JSON-LD).

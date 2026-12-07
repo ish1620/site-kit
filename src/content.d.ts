@@ -16,8 +16,11 @@ export declare function isScheduled(date: Date, dev?: boolean): boolean;
 /** The languages, in the order of `locales`, that have an entry with this slug among `entries`. */
 export declare function languagesOf<L extends string>(entries: readonly { id: string }[], slug: string, locales: readonly L[]): L[];
 
-/** Throws, naming the file, when an entry's date field (publishDate by default) has no time and time zone. */
-export declare function checkPublishDates(entries: readonly ContentEntry[], field?: string): void;
+/** True when `date` is a whole day in UTC, for a schema's check. A time of day and an invalid Date are false. */
+export declare function isDateAlone(date: Date): boolean;
+
+/** The date as written, `2026-12-01` (UTC): for `<time datetime>`, structured data and the publish block. */
+export declare function isoDate(date: Date): string;
 
 export interface TranslationCheck {
   /** Fields that may differ between languages (the translated ones). */

@@ -2,7 +2,6 @@
 // where the same slug in each language folder makes the files translations of each other.
 // They work on the entries a site passes in (from getCollection()): the site decides what it reads
 // and builds, these hold the rules. Plain JavaScript (types in content.d.ts), like i18n.js.
-import { readFileSync } from 'node:fs';
 
 // An entry's language and slug, from its id: "es/001" is "es" and "001".
 export const langOf = (entry) => entry.id.split('/')[0];
@@ -22,24 +21,17 @@ export function languagesOf(entries, slug, locales) {
   return locales.filter((lang) => entries.some((entry) => langOf(entry) === lang && slugOf(entry) === slug));
 }
 
-// A date field must have a time and a time zone (2026-01-15T09:30:00+00:00, or Z for UTC; seconds
-// and fractions optional). Without a zone the time is read as UTC, which can shift the date shown
-// and the scheduling. The front matter's parser turns the value into a date before any schema sees
-// it, so this reads the entry's file. Throws on the first entry without one, naming its file.
-const DATE_WITH_ZONE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
-const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---[\t ]*(\r?\n|$)/;
-export function checkPublishDates(entries, field = 'publishDate') {
-  // In multiline mode $ stops before \r too, so lines ending \r\n need nothing extra.
-  const line = new RegExp(`^${field}:[\\t ]*(.*?)[\\t ]*$`, 'm');
-  for (const entry of entries) {
-    const file = entry.filePath ?? entry.id;
-    const text = entry.filePath ? readFileSync(entry.filePath, 'utf8').replace(/^﻿/, '') : '';
-    const frontMatter = text.match(FRONT_MATTER)?.[1] ?? '';
-    const value = (frontMatter.match(line)?.[1] ?? '').replace(/^(['"])(.*)\1$/, '$2');
-    if (!DATE_WITH_ZONE.test(value)) {
-      throw new Error(`${file}: ${field} needs a time and a time zone, e.g. 2026-01-15T09:30:00+00:00 (found "${value}").`);
-    }
-  }
+// True when `date` is a whole day in UTC, for a schema's check. The front matter's parser hands
+// the schema a Date at midnight UTC for a date alone; a time of day is not that, and an invalid
+// Date is not either.
+export function isDateAlone(date) {
+  return date instanceof Date && date.getTime() % 86_400_000 === 0;
+}
+
+// The date as written, `2026-12-01`, in UTC: for `<time datetime>`, structured data and the
+// publish block. The last instant of a UTC day is still that day.
+export function isoDate(date) {
+  return date.toISOString().slice(0, 10);
 }
 
 // Every language version of an entry has the same front matter, apart from the fields that are

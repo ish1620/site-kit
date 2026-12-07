@@ -1,10 +1,7 @@
 // Tests for src/content.js. Run with `npm test` (Node's own test runner; no dependencies).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { langOf, slugOf, isScheduled, languagesOf, checkPublishDates, checkTranslations } from '../src/content.js';
+import { langOf, slugOf, isScheduled, languagesOf, isDateAlone, isoDate, checkTranslations } from '../src/content.js';
 
 const entry = (id, data = {}, filePath) => ({ id, data, filePath });
 // Asserts that fn throws an error whose message (not "Error: ...") matches the pattern.
@@ -37,46 +34,16 @@ test('languagesOf lists the languages in the site order, among the entries passe
   assert.deepEqual(languagesOf(entries.slice(0, 1), 'post-1', ['en', 'es', 'ja', 'zh']), ['ja']);
 });
 
-test('checkPublishDates accepts a time with a zone, in the forms the front matter allows', (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'site-kit-test-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const file = (name, text) => {
-    const path = join(dir, name);
-    writeFileSync(path, text);
-    return entry(`en/${name}`, {}, path);
-  };
-  const good = [
-    file('offset.md', '---\ntitle: One\npublishDate: 2026-01-15T09:30:00+00:00\n---\nText\n'),
-    file('utc.md', '---\npublishDate: 2026-01-15T09:30Z\n---\n'),
-    file('fraction.md', '---\npublishDate: 2026-01-15T09:30:00.250-05:00\n---\n'),
-    file('double.md', '---\npublishDate: "2026-01-15T09:30:00+09:00"\n---\n'),
-    file('single.md', "---\npublishDate: '2026-01-15T09:30:00+09:00'  \n---\n"),
-    file('crlf.md', '---\r\ntitle: Two\r\npublishDate: 2026-01-15T09:30:00+00:00\r\n---\r\nText\r\n'),
-    file('bom.md', '﻿---\npublishDate: 2026-01-15T09:30:00+00:00\n---\n'),
-  ];
-  assert.doesNotThrow(() => checkPublishDates(good));
-  assert.doesNotThrow(() => checkPublishDates([file('other.md', '---\nshownOn: 2026-01-15T09:30:00Z\n---\n')], 'shownOn'));
+test('isDateAlone is true only for a whole day in UTC', () => {
+  assert.equal(isDateAlone(new Date('2026-12-01T00:00:00.000Z')), true);
+  assert.equal(isDateAlone(new Date('2026-12-01T23:59:59.999Z')), false);
+  assert.equal(isDateAlone(new Date('2026-12-01T09:30:00+09:00')), false);
+  assert.equal(isDateAlone(new Date(NaN)), false);
 });
 
-test('checkPublishDates stops on a date without a time or a zone, naming the file', (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'site-kit-test-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const bad = {
-    'no-zone.md': '---\npublishDate: 2026-01-15T09:30:00\n---\n',
-    'no-time.md': '---\npublishDate: 2026-01-15\n---\n',
-    'missing.md': '---\ntitle: Three\n---\n',
-    'only-in-body.md': '---\ntitle: Four\n---\npublishDate: 2026-01-15T09:30:00Z\n',
-    'crlf-no-zone.md': '---\r\npublishDate: 2026-01-15T09:30:00\r\n---\r\n',
-    'next-line.md': '---\npublishDate:\n  2026-01-15T09:30:00Z\n---\n',
-  };
-  for (const [name, text] of Object.entries(bad)) {
-    const path = join(dir, name);
-    writeFileSync(path, text);
-    assert.throws(() => checkPublishDates([entry(`en/${name}`, {}, path)]), (error) => {
-      assert.match(error.message, new RegExp(`${name.replace('.', '\\.')}: publishDate needs a time and a time zone`));
-      return true;
-    }, name);
-  }
+test('isoDate writes the UTC day of the first and the last instant', () => {
+  assert.equal(isoDate(new Date('2026-12-01T00:00:00.000Z')), '2026-12-01');
+  assert.equal(isoDate(new Date('2026-12-01T23:59:59.999Z')), '2026-12-01');
 });
 
 // A post in three languages; only the title is translated.
