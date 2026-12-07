@@ -71,9 +71,9 @@ export function figures(figure) {
       const isFigure = paragraph?.type === 'paragraph' && paragraph.children.length === 1 && ctx.parent(paragraph)?.type === 'root';
       if (!isFigure) throw new Error(`${file}: ${MISPLACED}: ${node.url}`);
       const made = figure({ src: node.url, alt: node.alt, title: node.title, file });
-      ctx.setProperty(paragraph, 'data', { hName: 'figure', hProperties: { class: made.class } });
-      ctx.setProperty(node, 'url', made.src);
-      ctx.setProperty(node, 'data', { hProperties: { width: made.width, height: made.height, loading: 'lazy', decoding: 'async' } });
+      ctx.setField(paragraph, 'data', { hName: 'figure', hProperties: { class: made.class } });
+      ctx.setField(node, 'url', made.src);
+      ctx.setField(node, 'data', { hProperties: { width: made.width, height: made.height, loading: 'lazy', decoding: 'async' } });
     },
     imageReference(node, ctx) {
       throw new Error(`${fileOf(ctx)}: an image is written with its address, ![alt](/address), not by reference: ![${node.alt ?? ''}][${node.label ?? node.identifier}]`);

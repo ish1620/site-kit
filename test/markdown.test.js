@@ -59,12 +59,12 @@ test('a lone CR is not a line break here', () => {
 });
 
 // A made-up tree: each node's parent as the processor's ctx.parent() gives it, and every
-// setProperty() call the rule makes, in order.
+// setField() call the rule makes, in order.
 const FILE_URL = new URL('file:///site/src/content/posts/en/001.md');
 const FILE = '/site/src/content/posts/en/001.md';
 function context(parents, fileURL = FILE_URL) {
   const set = [];
-  return { set, ctx: { fileURL, parent: (node) => parents.get(node), setProperty: (node, key, value) => set.push([node, key, value]) } };
+  return { set, ctx: { fileURL, parent: (node) => parents.get(node), setField: (node, key, value) => set.push([node, key, value]) } };
 }
 // An image inside `path`, outermost first: `paragraph(root)` is a top-level paragraph.
 function imageIn(...path) {
