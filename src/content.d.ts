@@ -22,6 +22,9 @@ export declare function isDateAlone(date: Date): boolean;
 /** The date as written, `2026-12-01` (UTC): for `<time datetime>`, structured data and the publish block. */
 export declare function isoDate(date: Date): string;
 
+/** The front matter at the top of a content file: a line `---`, the lines, a line `---`. */
+export declare const FRONT_MATTER: RegExp;
+
 export interface TranslationCheck {
   /** Fields that may differ between languages (the translated ones). */
   except?: readonly string[];

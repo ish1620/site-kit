@@ -15,6 +15,13 @@ general-purpose package.
   work on the entries the site passes in. `isDateAlone()` is true for a Date that is a whole
   day in UTC, for a schema's check. `isoDate()` writes it as `2026-12-01`, for `<time datetime>`,
   structured data and the publish block.
+- `site-kit/publish`: `publishPost({ slug, root, i18n, site, today, pagePath, build })` sets
+  `publishDate` to today's date alone in every language version of a post
+  (`src/content/posts/<lang>/<slug>.md`) and takes off `draft: true`, then runs the site's `build`
+  and checks that `dist/` has each version's page and that each language's feed lists the post.
+  It changes nothing when it refuses, and puts every changed file back when anything fails after
+  the first write.
+  Ctrl-C during the build stops the build, and the files are still put back.
 - `site-kit/SiteHead.astro`: the tags a page's `<head>` starts with (title, description, icons,
   canonical, hreflang, an optional RSS feed link, link previews with an optional description of the
   image, JSON-LD).

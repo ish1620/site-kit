@@ -11,6 +11,7 @@
     "./markdown": { "types": "./src/markdown.d.ts", "default": "./src/markdown.js" },
     "./routes": { "types": "./src/routes.d.ts", "default": "./src/routes.js" },
     "./feed": { "types": "./src/feed.d.ts", "default": "./src/feed.js" },
+    "./publish": { "types": "./src/publish.d.ts", "default": "./src/publish.js" },
     "./headers": { "types": "./src/headers.d.ts", "default": "./src/headers.js" },
     "./SiteHead.astro": "./src/SiteHead.astro",
     "./SkipLink.astro": "./src/SkipLink.astro",
