@@ -138,7 +138,9 @@ Reach variables and `--kit-langmenu-lift` need a unit (`0px`, not `0`): they are
 `scripts/check_sites.py` (Python's `unittest`); neither needs a dependency.
 `scripts/check_sites.py` builds each site before and after a change to a block and compares the
 pages (head tags, header, content, CSS rules and scripts): run `before`, make the change, then run
-`after` (or `after --release` once the sites install the released tag). `compare <build A> <build B>`
+`after` (or `after --release` once the sites install the released tag). `after` and
+`after --release` then run each site's own `npm test` when its `package.json` has one, and say
+when a site has none. `compare <build A> <build B>`
 compares any two build folders. A planned change would hide what else changed, so `after` and
 `compare` take it out of the comparison, each option repeatable and an error when it doesn't find
 exactly what it names: `--without <tag>` or `--without <tag>.<class>` (cut those elements from both

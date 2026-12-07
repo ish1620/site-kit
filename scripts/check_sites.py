@@ -3,7 +3,7 @@
   python3 -I scripts/check_sites.py before [<site folder>...]
                                           build each site, keep a copy
   python3 -I scripts/check_sites.py after [--release] [<planned change>...] [<site folder>...]
-                                          build again, compare with the copy
+                                          build again, compare with the copy, run each site's tests
   python3 -I scripts/check_sites.py compare [<planned change>...] <build A> <build B>
                                           compare two build folders
 
@@ -48,7 +48,17 @@ nothing is compared (exit status 2), so a typo can't hide a change:
   they are, so one that still holds <old> differs. <old> must be in a page of the before build,
   and differ from <new>. Plain text: a page that writes <old> in its own words differs too.
 
-Exit status: 0 when nothing differs; 1 when something does; 2 when nothing could be compared: a
+Tests: once a site's build has been compared, "after" and "after --release" run that site's
+`npm test` when its package.json has a test script that isn't empty or only whitespace. The
+comparison reads this script's own build first, because a site's tests may rebuild dist/. The
+output is captured; on failure its last 3000 characters are printed, as a failed build's are, and
+the site is named either way. A site with no test script is said to have none: an empty run is
+never a pass. A failed suite does not stop the
+remaining sites; the last lines name every site whose tests failed. "before" runs no tests. A
+failed build is not compared and its tests are not run.
+
+Exit status: 0 when nothing differs and no suite failed (a site with no test script is not a
+failure); 1 when a comparison differs or a suite fails; 2 when nothing could be compared: a
 usage error, no site, the wrong kit, a failed build, a build folder that is missing or has no HTML
 page, assets that refer to each other in a cycle, or a planned change that doesn't find exactly
 what it names (above). The header's look is checked
@@ -610,6 +620,40 @@ def kit_problem(site: Path, spec: str, released: bool):
     return None
 
 
+def test_script(site: Path):
+    """The site's `test` script, or None when its package.json has none.
+
+    Empty, or only whitespace, is none: running it would report an empty run as a pass.
+    """
+    package = site / 'package.json'
+    try:
+        data = json.loads(package.read_text(encoding='utf-8'))
+    except (OSError, ValueError) as e:
+        raise CheckError(f"can't read {package}: {e}")
+    scripts = data.get('scripts') if isinstance(data, dict) else None
+    script = scripts.get('test') if isinstance(scripts, dict) else None
+    if not isinstance(script, str) or not script.strip():
+        return None
+    return script
+
+
+def run_site_tests(site: Path) -> bool:
+    """Run the site's `npm test` after its build was compared. False when the suite fails.
+
+    A site with no test script is named as having none, and that is not counted as a pass.
+    A failure prints the last 3000 characters of each stream; the site is named by the caller."""
+    if test_script(site) is None:
+        print(f'{site.name}: no test script')
+        return True
+    print(f'{site.name}: npm test')
+    run = subprocess.run(['npm', 'test'], cwd=site, capture_output=True, text=True)
+    if run.returncode != 0:
+        print(run.stdout[-3000:], run.stderr[-3000:], sep='\n')
+        return False
+    print(f'{site.name}: tests passed')
+    return True
+
+
 def build(site: Path) -> Path:
     """Run the site's build with its old dist/ moved aside; return the new dist/."""
     dist, previous = site / 'dist', SNAPSHOTS / f'{site.name}-previous-dist'
@@ -698,6 +742,7 @@ def run(argv) -> int:
         raise CheckError('nothing was built.\n  ' + '\n  '.join(p for p in problems if p))
 
     ok = True
+    failed_tests = []
     for site, _ in sites:
         dist, snapshot = build(site), SNAPSHOTS / site.name
         if command == 'before':
@@ -706,7 +751,13 @@ def run(argv) -> int:
             print(f'  kept a copy in {snapshot}')
         else:
             print(f'{site.name}: before → after')
+            # Compared before the site's tests: a suite may rebuild dist/.
             ok = compare(snapshot, dist, **options) and ok
+            if not run_site_tests(site):
+                failed_tests.append(site.name)
+                ok = False
+    for name in failed_tests:
+        print(f'tests failed: {name}')
     return 0 if ok else 1
 
 

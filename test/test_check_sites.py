@@ -35,6 +35,9 @@ COPIES = '''node -e "require('fs').cpSync('out','dist',{recursive:true})"'''
 NOTHING = 'node -e ""'
 FAILS = 'node -e "process.exit(3)"'
 NO_PAGE = '''node -e "require('fs').mkdirSync('dist',{recursive:true});require('fs').writeFileSync('dist/robots.txt','')"'''
+PASS_TEST = '''node -e "console.log('PASS-MARKER')"'''
+# The start marker is split in the source so only the program's own output contains it whole.
+FAIL_TEST = '''node -e "console.log('S'+'TART-MARKER'+'x'.repeat(5000)+'END-MARKER');process.exit(1)"'''
 
 
 def write(root: Path, files: dict):
@@ -748,13 +751,17 @@ class Sites(Case):
         write(self.kit, {'package.json': '{"name": "site-kit"}', 'scripts/check_sites.py': SCRIPT.read_bytes()})
         self.script = self.kit / 'scripts' / 'check_sites.py'
 
-    def site(self, name, *, spec=TAG, module='copy', field='dependencies', build=COPIES, page=PAGE):
+    def site(self, name, *, spec=TAG, module='copy', field='dependencies', build=COPIES, page=PAGE, test=None):
         """Write a site, or change one: its package.json, the page its build copies, its installed kit.
 
         module: 'copy' for an installed copy, a folder for a link to it, None for nothing installed.
+        test: the site's `test` script, or None when it has none.
         """
         site = self.kit.parent / name
-        write(site, {'package.json': json.dumps({'scripts': {'build': build}, field: {'site-kit': spec}}),
+        scripts = {'build': build}
+        if test is not None:
+            scripts['test'] = test
+        write(site, {'package.json': json.dumps({'scripts': scripts, field: {'site-kit': spec}}),
                      'out/index.html': page})
         installed = site / 'node_modules' / 'site-kit'
         if installed.is_symlink():
@@ -998,6 +1005,82 @@ class Sites(Case):
         status, out = self.check('after', '--release', '--without', 'footer', '--changed-asset', 'Base.css', site)
         self.assertEqual(status, 0, out)
         self.assertLine(out, 'identical')
+
+    # A site's own tests, after the build has been compared.
+
+    def test_after_names_a_passing_suite(self):
+        for release in (False, True):
+            with self.subTest(release=release):
+                site = self.before('site-a', test=PASS_TEST)
+                if not release:
+                    self.link('site-a', test=PASS_TEST)
+                status, out = self.check('after', *(('--release',) if release else ()), site)
+                self.assertEqual(status, 0, out)
+                self.assertLine(out, 'site-a: tests passed')
+
+    def test_a_failing_suite_fails_the_check_and_shows_its_output(self):
+        site = self.before('site-a', test=FAIL_TEST)
+        self.link('site-a', test=FAIL_TEST)
+        status, out = self.check('after', site)
+        self.assertEqual(status, 1, out)
+        self.assertIn('END-MARKER', out)
+        self.assertNotIn('START-MARKER', out)
+        self.assertEqual(out.strip().splitlines()[-1], 'tests failed: site-a')
+
+    def test_a_site_with_no_test_script_is_said_to_have_none(self):
+        site = self.before()
+        self.link()
+        status, out = self.check('after', site)
+        self.assertEqual(status, 0, out)
+        self.assertLine(out, 'site-a: no test script')
+        self.assertNotIn('tests passed', out)
+
+    def test_a_blank_test_script_counts_as_none(self):
+        # Empty, spaces, and other whitespace. A real command is the passing-suite test.
+        for script in ('', '   ', '\t\n '):
+            with self.subTest(script=script):
+                site = self.before('site-a', test=script)
+                self.link('site-a', test=script)
+                status, out = self.check('after', site)
+                self.assertEqual(status, 0, out)
+                self.assertLine(out, 'site-a: no test script')
+                self.assertNotIn('npm test', out)
+                self.assertNotIn('tests passed', out)
+
+    def test_before_does_not_run_a_failing_suite(self):
+        site = self.site('site-a', test=FAIL_TEST)
+        status, out = self.check('before', site)
+        self.assertEqual(status, 0, out)
+        self.assertNotIn('END-MARKER', out)
+        self.assertNotIn('tests failed', out)
+        self.assertNotIn('npm test', out)
+
+    def test_a_failed_suite_does_not_stop_the_next_site(self):
+        self.before('site-a', test=FAIL_TEST)
+        self.before('site-b', test=PASS_TEST)
+        self.link('site-a', test=FAIL_TEST)
+        self.link('site-b', test=PASS_TEST)
+        status, out = self.check('after')
+        self.assertEqual(status, 1, out)
+        lines = out.splitlines()
+        # The comparison's own verdict, not "building site-b" (printed before the comparison).
+        report = lines.index('site-b: before → after')
+        tested = lines.index('site-b: npm test')
+        self.assertLess(out.index('END-MARKER'), out.index('site-b: before → after'))
+        self.assertIn('  identical', lines[report + 1:tested])
+        self.assertIn('site-b: tests passed', out)
+        self.assertEqual(out.strip().splitlines()[-1], 'tests failed: site-a')
+
+    def test_a_failed_build_does_not_run_its_suite(self):
+        site = self.before('site-a', test=FAIL_TEST)
+        self.link('site-a', build=FAILS, test=FAIL_TEST)
+        status, out = self.check('after', site)
+        self.assertEqual(status, 2, out)
+        self.assertIn('build failed', out)
+        self.assertNotIn('END-MARKER', out)
+        self.assertNotIn('tests failed', out)
+        self.assertNotIn('tests passed', out)
+        self.assertNotIn('npm test', out)
 
 
 if __name__ == '__main__':
