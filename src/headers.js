@@ -1,6 +1,7 @@
-// Security headers for every site. Call securityHeaders() in astro.config.mjs integrations;
-// after the build, it writes the shared /* rule to dist/_headers ahead of the site's own rules
-// (caching, ! removals) and stops if a site rule sets a header the block already sets.
+// Headers for every site. Call securityHeaders() in astro.config.mjs integrations; after the
+// build, it writes the shared rules to dist/_headers ahead of the site's own rules (caching,
+// ! removals): the security headers on every address and the charset on every page. It stops
+// if a site rule sets a header the shared rules already set there.
 
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -9,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 // Referrer-Policy stays strict-origin-when-cross-origin: Random (src/random.js) reads the page
 // visited before from a same-site referrer, and langRedirect (src/routes.js) tells a visitor who
 // came from this site by it. test/headers.test.js pins the value.
-const BLOCK = `# Written by site-kit's securityHeaders() (src/headers.js) ahead of the site's own rules.
+const SECURITY = `# Written by site-kit's securityHeaders() (src/headers.js) ahead of the site's own rules.
 # Security headers, applied by Cloudflare (Workers static assets read this file).
 /*
   # Everything comes from the site itself: no inline styles or scripts (astro.config.mjs keeps them
@@ -29,28 +30,62 @@ const BLOCK = `# Written by site-kit's securityHeaders() (src/headers.js) ahead 
   Strict-Transport-Security: max-age=31536000; includeSubDomains
 `;
 
-const BLOCK_HEADERS = new Set(
-  BLOCK.split(/\r?\n/)
-    .filter((line) => /^\s+[^#\s!]/.test(line) && line.includes(':'))
-    .map((line) => line.slice(0, line.indexOf(':')).trim().toLowerCase()),
-);
+// A page is an address ending in a slash (every site builds its pages that way), so these two
+// rules reach every page and nothing else: no style, script, feed or image. Cloudflare's local
+// server names the charset by itself, so only a deployed page shows what they change.
+// test/headers.test.js pins both rules.
+const CHARSET = `# A page names its charset here as well as in <meta charset>, for a client that reads only
+# the header: Cloudflare serves text/html without one. Not reached: a 404 at an address that
+# does not end in a slash.
+/
+  Content-Type: text/html; charset=utf-8
+/*/
+  Content-Type: text/html; charset=utf-8
+`;
+
+const BLOCK = SECURITY + CHARSET;
+
+// The names of the headers a part of the block sets, in lower case.
+const headersIn = (rules) =>
+  new Set(
+    rules
+      .split(/\r?\n/)
+      .filter((line) => /^\s+[^#\s!]/.test(line) && line.includes(':'))
+      .map((line) => line.slice(0, line.indexOf(':')).trim().toLowerCase()),
+  );
+const ON_EVERY_ADDRESS = headersIn(SECURITY);
+const ON_EVERY_PAGE = headersIn(CHARSET);
+
+// A line of a site's rules, read as Cloudflare reads it: trimmed first, so indentation decides
+// nothing; then an address when it starts with a slash or with a scheme and ://.
+const IS_ADDRESS = /^([^\s]+:\/\/|\/)/;
+
+// An address reaches pages when it ends in a slash, or in a splat, which matches anything. It is
+// judged as written: a form Cloudflare rewrites before matching (a host with no path, a query,
+// dot segments) is not rewritten here.
+const reachesPages = (address) => address.endsWith('/') || address.endsWith('*');
 
 function checkOverrides(text) {
-  let address = '(unknown)';
+  let address = '(no address)';
   for (const rawLine of text.split(/\r?\n/)) {
-    const trimmed = rawLine.trim();
-    if (!trimmed || trimmed.startsWith('#')) continue;
-    if (!/^\s/.test(rawLine)) {
-      address = trimmed;
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    if (IS_ADDRESS.test(line)) {
+      address = line;
       continue;
     }
-    if (trimmed.startsWith('!')) continue;
-    const colon = trimmed.indexOf(':');
-    if (colon === -1) continue;
-    const name = trimmed.slice(0, colon).trim();
-    if (BLOCK_HEADERS.has(name.toLowerCase())) {
+    const colon = line.indexOf(':');
+    if (colon === -1) continue; // a removal (! Name), which a site may make
+    const name = line.slice(0, colon).trim();
+    const lower = name.toLowerCase();
+    if (ON_EVERY_ADDRESS.has(lower)) {
       throw new Error(
         `site _headers sets "${name}" on "${address}", which is already set by site-kit's securityHeaders()`,
+      );
+    }
+    if (ON_EVERY_PAGE.has(lower) && reachesPages(address)) {
+      throw new Error(
+        `site _headers sets "${name}" on "${address}", which reaches pages (it ends in a slash or a splat), where site-kit's securityHeaders() already sets it`,
       );
     }
   }

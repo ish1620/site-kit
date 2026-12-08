@@ -75,8 +75,8 @@ general-purpose package.
   figure the site's `figure({ src, alt, title, file })` describes, and stops the build on an image
   anywhere else or written by reference. What stands inside an image's description is read as
   words: the processor flattens it to alt text, which `figure()` judges.
-- `site-kit/headers`: `securityHeaders()`, an Astro integration that writes the shared `/*`
-  security headers into `dist/_headers` ahead of the site's own rules.
+- `site-kit/headers`: `securityHeaders()`, an Astro integration that writes the shared rules into
+  `dist/_headers` ahead of the site's own: the `/*` security headers and every page's charset.
 
 ## Look
 
@@ -167,6 +167,12 @@ sites.
 `Cross-Origin-Resource-Policy`, `Strict-Transport-Security`) to `dist/_headers` ahead of the site's
 own `public/_headers` rules (caching, `!` removals), and stops the build if a site rule sets a
 header the block already sets.
+
+It also names every page's charset in the response header, `Content-Type: text/html; charset=utf-8`
+on `/` and `/*/`, since Cloudflare serves `text/html` without one and a client that reads only the
+header would have to guess. A page is an address ending in a slash; a site rule that sets
+`Content-Type` on an address that reaches pages (one ending in a slash or in a splat) stops the
+build too.
 
 The blocks contain no inline code. For the policy without `'unsafe-inline'`, the site also sets
 `build: { inlineStylesheets: 'never' }` and `vite: { build: { assetsInlineLimit: 0 } }` in
