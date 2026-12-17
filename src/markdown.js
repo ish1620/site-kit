@@ -1,5 +1,5 @@
 // Markdown rules for Astro's built-in processor (Sätteri):
-//   markdown: { processor: satteri({ mdastPlugins: [lineBreaks, noRawHtml, figures(figure)] }) }
+//   markdown: { processor: satteri({ mdastPlugins: [lineBreaks, newTabLinks, noRawHtml, figures(figure)] }) }
 // The rules are for Markdown files: they read the Markdown tree (mdast), where an MDX file's
 // elements are other nodes, so on MDX they would see none of them.
 import { fileURLToPath } from 'node:url';
@@ -18,6 +18,28 @@ export const lineBreaks = {
         ...(value ? [{ type: 'text', value }] : []),
       ]),
     );
+  },
+};
+
+// A link in a text opens in a new tab, so the reader keeps the page they were reading: it gets
+// target="_blank", and "noopener" joins any rel it already has. A link to a place on the same page
+// (an address that starts with "#") stays in the tab. A link is written one way, with its address,
+// like a figure: one written by reference ([text][name]) stops the build, so no link's address is
+// out of the rule's sight.
+export const newTabLinks = {
+  name: 'new-tab-links',
+  link(node, ctx) {
+    if (node.url.startsWith('#')) return;
+    const properties = node.data?.hProperties ?? {};
+    const rel = Array.isArray(properties.rel) ? properties.rel : String(properties.rel ?? '').split(/\s+/);
+    ctx.setField(node, 'data', {
+      ...node.data,
+      hProperties: { ...properties, target: '_blank', rel: [...new Set([...rel.filter(Boolean), 'noopener'])].join(' ') },
+    });
+  },
+  linkReference(node, ctx) {
+    const text = (node.children ?? []).map((child) => child.value ?? '').join('');
+    throw new Error(`${fileOf(ctx)}: a link is written with its address, [text](/address), not by reference: [${text}][${node.label ?? node.identifier}]`);
   },
 };
 

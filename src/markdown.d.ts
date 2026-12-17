@@ -11,6 +11,8 @@ type RuleWith<Handler extends keyof Rule> = Rule & { [H in Handler]-?: NonNullab
 
 export declare const lineBreaks: RuleWith<'text'>;
 
+export declare const newTabLinks: RuleWith<'link' | 'linkReference'>;
+
 export declare const noRawHtml: RuleWith<'before' | 'html'>;
 
 // An image that is a figure, as the Markdown wrote it, and the path of its document.

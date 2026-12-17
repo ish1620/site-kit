@@ -70,7 +70,9 @@ general-purpose package.
   `@astrojs/rss` (which the site installs).
 - `site-kit/markdown`: rules for Astro's Sätteri Markdown processor (`@astrojs/markdown-satteri`,
   which the site installs), written for a site's Markdown files, not for MDX:
-  `lineBreaks` keeps single line breaks; `noRawHtml` stops the build on raw HTML in a text;
+  `lineBreaks` keeps single line breaks; `newTabLinks` opens each link in a text in a new tab,
+  except one to a place on the same page (`#…`), and stops the build on a link written by
+  reference; `noRawHtml` stops the build on raw HTML in a text;
   `figures(figure)` makes each image on a line of its own (a blank line before and after) the
   figure the site's `figure({ src, alt, title, file })` describes, and stops the build on an image
   anywhere else or written by reference. What stands inside an image's description is read as

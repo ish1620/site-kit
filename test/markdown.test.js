@@ -1,7 +1,7 @@
 // Tests for the Markdown rules in src/markdown.js, on made-up nodes. Run with `npm test`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { figures, lineBreaks, noRawHtml } from '../src/markdown.js';
+import { figures, lineBreaks, newTabLinks, noRawHtml } from '../src/markdown.js';
 
 const text = (value) => ({ type: 'text', value });
 const br = { type: 'break' };
@@ -170,4 +170,43 @@ test('figures and noRawHtml: a text with no file stops the build', () => {
   assert.throws(() => noRawHtml.before(root(), context(new Map(), null).ctx), /a Markdown text with no file/);
   assert.doesNotThrow(() => figures(() => MADE).before(root(), context(new Map()).ctx));
   assert.doesNotThrow(() => noRawHtml.before(root(), context(new Map()).ctx));
+});
+
+// Runs a newTabLinks handler on one node. Returns the data it set, or undefined when it set none.
+function newTabData(handler, node) {
+  const calls = [];
+  newTabLinks[handler](node, { setField: (...args) => calls.push(args) });
+  if (calls.length === 0) return undefined;
+  assert.equal(calls.length, 1, 'setField is called once');
+  assert.equal(calls[0][0], node, 'the node changed is the one the rule was given');
+  assert.equal(calls[0][1], 'data');
+  return calls[0][2];
+}
+const NEW_TAB = { target: '_blank', rel: 'noopener' };
+
+test('newTabLinks: a link to another page, on the site or not, opens in a new tab', () => {
+  for (const url of ['/022/', 'https://example.com/page', 'mailto:someone@example.com', '/022/#part', 'page.html']) {
+    assert.deepEqual(newTabData('link', { type: 'link', url }), { hProperties: NEW_TAB }, url);
+  }
+});
+
+test('newTabLinks: a link to a place on the same page stays in the tab', () => {
+  assert.equal(newTabData('link', { type: 'link', url: '#notes' }), undefined);
+  assert.equal(newTabData('link', { type: 'link', url: '#' }), undefined);
+});
+
+test('newTabLinks: data and properties a link already has are kept, and noopener joins its rel', () => {
+  const node = { type: 'link', url: '/022/', data: { hName: 'a', hProperties: { class: 'x', rel: 'next' } } };
+  assert.deepEqual(newTabData('link', node), { hName: 'a', hProperties: { class: 'x', target: '_blank', rel: 'next noopener' } });
+  const listed = { type: 'link', url: '/022/', data: { hProperties: { rel: ['me', 'noopener'] } } };
+  assert.deepEqual(newTabData('link', listed), { hProperties: { ...NEW_TAB, rel: 'me noopener' } });
+});
+
+test('newTabLinks: a link written by reference stops the build, naming the file and the link', () => {
+  const { ctx } = context(new Map());
+  const node = { type: 'linkReference', identifier: 'notes', label: 'Notes', referenceType: 'full', children: [text('the notes')] };
+  assert.throws(() => newTabLinks.linkReference(node, ctx), (error) => {
+    assert.equal(error.message, `${FILE}: a link is written with its address, [text](/address), not by reference: [the notes][Notes]`);
+    return true;
+  });
 });
