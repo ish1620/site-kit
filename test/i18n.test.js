@@ -15,6 +15,13 @@ test('staticPaths gives one page per language, the default language without a pr
   assert.deepEqual(i18n.staticPaths(['ja']), [{ params: { lang: 'ja' }, props: { lang: 'ja' } }]);
 });
 
+test('every kit language is there, the site\'s or not, for words in one the site has no pages in', () => {
+  const one = defineLocales({ locales: ['en'], defaultLocale: 'en' });
+  assert.deepEqual(Object.keys(one.KIT_UI), ['en']);
+  assert.equal(one.LANGUAGES, LANGUAGES);
+  assert.equal(one.LANGUAGES.es.ui.notFound, 'Página no encontrada');
+});
+
 test('alternatesOf gives the same page in each language', () => {
   assert.deepEqual(i18n.alternatesOf(), { en: '/', es: '/es/', ja: '/ja/', zh: '/zh/' });
   assert.deepEqual(i18n.alternatesOf('/archive/', ['en', 'zh']), { en: '/archive/', zh: '/zh/archive/' });

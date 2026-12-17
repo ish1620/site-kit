@@ -49,6 +49,9 @@ export function defineLocales({ locales, defaultLocale }) {
     LANG_NAME: pick('name'),
     LANG_NAME_EN: pick('nameEn'),
     KIT_UI: pick('ui'),
+    // Every language the kit has, for words in one the site has no pages in (SkipLink's and
+    // NotFound's uiLang).
+    LANGUAGES,
     localePath,
     langParam,
     // One page per language (every language by default), for a page file in src/pages/[...lang]/:

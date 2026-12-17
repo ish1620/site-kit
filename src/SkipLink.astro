@@ -1,18 +1,21 @@
 ---
 // "Skip to content": the page's first link. Hidden until it has keyboard focus, then shown in the
 // top-left corner, above everything (the sticky header included).
-import type { Locales } from './i18n.js';
+// `uiLang`: for a site whose navigation speaks another language than its pages, the kit's words
+// in that language, marked with its tag.
+import type { LanguageCode, Locales } from './i18n.js';
 
 interface Props {
   i18n: Locales<any>;
   lang: string;
   target?: string; // the main content's id, "#main" by default
+  uiLang?: LanguageCode;
 }
 
-const { i18n, lang, target = '#main' } = Astro.props;
+const { i18n, lang, target = '#main', uiLang } = Astro.props;
 ---
 
-<a class="kit-skip" href={target}>{i18n.KIT_UI[lang].skip}</a>
+<a class="kit-skip" href={target} lang={uiLang && i18n.LANGUAGES[uiLang].tag}>{(uiLang ? i18n.LANGUAGES[uiLang].ui : i18n.KIT_UI[lang]).skip}</a>
 
 <style is:global>
   .kit-skip:not(:focus) {

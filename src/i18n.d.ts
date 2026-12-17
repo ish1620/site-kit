@@ -33,6 +33,8 @@ export interface Locales<L extends LanguageCode = LanguageCode> {
   LANG_NAME: Record<L, string>;
   LANG_NAME_EN: Record<L, string>;
   KIT_UI: Record<L, KitUI>;
+  /** Every language the kit has, the site's or not: SkipLink's and NotFound's `uiLang` read it. */
+  LANGUAGES: Record<LanguageCode, Language>;
   localePath(lang: L, path?: string): string;
   langParam(lang: L): L | undefined;
   /** One page per language (every language by default): `export function getStaticPaths() { return staticPaths(); }` */

@@ -25,7 +25,8 @@ general-purpose package.
 - `site-kit/SiteHead.astro`: the tags a page's `<head>` starts with (title, description, icons,
   canonical, hreflang, an optional RSS feed link, link previews with an optional description of the
   image, JSON-LD).
-- `site-kit/SkipLink.astro`: "Skip to content", shown on keyboard focus.
+- `site-kit/SkipLink.astro`: "Skip to content", shown on keyboard focus; `uiLang` gives it in
+  another of the kit's languages than the page's (a site whose navigation speaks another).
 - `site-kit/SiteHeader.astro`: a sticky header; the slot is the site's name or logo, the language
   links sit on the right (a site with one language has none). A site that fills its `languages`
   slot (`<LanguageMenu slot="languages" .../>`) gets that there instead.
@@ -56,7 +57,8 @@ general-purpose package.
 - `site-kit/SiteFooter.astro`: the footer: the site's links (About, say), then "© year name".
 - `site-kit/NotFound.astro`: the body of the "page not found" page, in every language the site
   has: the message as a heading in the default language, a line for each other language, and a
-  link to each language's home, named in that language. The site's `src/pages/404.astro` draws it
+  link to each language's home, named in that language; `uiLang` gives the default language's
+  heading and link in another of the kit's languages. The site's `src/pages/404.astro` draws it
   inside its own layout.
 - `scripts/wordmark.py <Archivo-VF.ttf> <text> <out>`: draws a text in Archivo Black Expanded as
   one SVG path in the text colour; with a site's `src/components/Wordmark.astro` as `<out>`, the
