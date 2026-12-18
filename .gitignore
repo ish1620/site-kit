@@ -1,2 +1,4 @@
 node_modules/
 .DS_Store
+# Python packages for the scripts (requirements.txt)
+.venv/

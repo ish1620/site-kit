@@ -63,8 +63,8 @@ general-purpose package.
 - `scripts/wordmark.py <Archivo-VF.ttf> <text> <out>`: draws a text in Archivo Black Expanded as
   one SVG path in the text colour; with a site's `src/components/Wordmark.astro` as `<out>`, the
   output is the whole component. Run it from a site's folder beside the kit
-  (`../site-kit/scripts/wordmark.py`); it needs fontTools and uharfbuzz and isn't installed into
-  the sites.
+  (`../site-kit/scripts/wordmark.py`) with the kit's Python packages (`requirements.txt` says how
+  to set them up); it isn't installed into the sites.
 - `site-kit/routes`: `robotsTxt()` and `langRedirect()` for `/robots.txt` and `/lang-redirect.js`
   (which sites need the second: `langRedirect()`'s comment).
 - `site-kit/feed`: `feedPath()` for a language's feed address (`/rss.xml`, `/es/rss.xml`) and
