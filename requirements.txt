@@ -2,8 +2,8 @@
 # wordmark (uharfbuzz). Set up once, from this folder:
 #   python3 -m venv .venv && .venv/bin/pip install --require-hashes -r requirements.txt
 # A site runs its scripts from its own folder: ../site-kit/.venv/bin/python -I scripts/<name>.py
-# Each hash is the macOS wheel for Python 3.15 that was checked before it was pinned: another
-# version, or another Python, needs its wheel checked and its hash here.
+# Each hash is the wheel for Python 3.15 on Apple-silicon macOS that was checked before it was
+# pinned: another version, Python or machine needs its wheel checked and its hash here.
 fonttools==4.69.1 --hash=sha256:ce2489d42524fecd5880eaf33a845099dfa31cf255a3b409bb0e0fbe24503b38
 brotli==1.2.1 --hash=sha256:eea17e3cdc6f9aecffe15fe9a9eeba8e8c049a5d347de1561eed2240cdf35a79
 uharfbuzz==0.57.0 --hash=sha256:e3901acbed68995516ba272bb3ff3777adb07d832b328941da7915dd6cd145fd

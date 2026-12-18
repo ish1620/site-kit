@@ -1,7 +1,7 @@
 """Draw a wordmark in Archivo Black Expanded (wght 900, wdth 125) as one SVG path.
 
 Usage: ../site-kit/.venv/bin/python -I ../site-kit/scripts/wordmark.py <Archivo-VF.ttf> <text> <out>
-  (run from a site's folder beside the kit; the packages: requirements.txt)
+  (run from a site's folder beside the kit; the packages: ../site-kit/requirements.txt)
 The font comes from https://github.com/google/fonts/tree/main/ofl/archivo (SIL Open Font License).
 With src/components/Wordmark.astro as <out>, the output is the whole component: the bare SVG,
 which takes the text colour (currentColor) and is named by its text (aria-label).
