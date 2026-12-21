@@ -150,9 +150,6 @@ Reach variables and `--kit-langmenu-lift` need a unit (`0px`, not `0`): they are
 builds, prints each distinct change once with how many files share it, and runs each site's own
 tests: `before`, the change, then `after` (or `after --release` once the sites install the released
 tag). `compare <build A> <build B>` compares any two build folders. Its docstring says the rest.
-`scripts/measure-header.js` measures the header, its language links or drop-down, and what sits
-between it and the page's content (a lane row) in a browser. Neither script is installed into the
-sites.
 
 ## Security headers
 
