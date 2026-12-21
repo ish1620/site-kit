@@ -145,21 +145,11 @@ Reach variables and `--kit-langmenu-lift` need a unit (`0px`, not `0`): they are
 
 ## Checking the sites after a change
 
-`npm test` runs the tests of the JavaScript modules (Node's own test runner) and of
-`scripts/check_sites.py` (Python's `unittest`); neither needs a dependency.
-`scripts/check_sites.py` builds each site before and after a change to a block and compares the
-pages (head tags, header, content, CSS rules and scripts): run `before`, make the change, then run
-`after` (or `after --release` once the sites install the released tag). `after` and
-`after --release` then run each site's own `npm test` when its `package.json` has one, and say
-when a site has none. `compare <build A> <build B>`
-compares any two build folders. A planned change would hide what else changed, so `after` and
-`compare` take it out of the comparison, each option repeatable and an error when it doesn't find
-exactly what it names: `--without <tag>` or `--without <tag>.<class>` (cut those elements from both
-builds, e.g. `--without footer`), `--changed-asset <name>` (the plain name without its hash, e.g.
-`--changed-asset Base.css`: that asset may differ, its diff printed), `--renamed-asset <old> <new>`
-(an asset that changed its name), `--new-asset <name>` (one the after build adds, its content
-printed) and `--replace <old> <new>` (a wording changed on the before build's pages). The script's
-`--help` says the details.
+`npm test` runs the tests (Node's own runner and Python's `unittest`; no dependency).
+`scripts/check_sites.py` builds every site before and after a change to a block, compares the
+builds, prints each distinct change once with how many files share it, and runs each site's own
+tests: `before`, the change, then `after` (or `after --release` once the sites install the released
+tag). `compare <build A> <build B>` compares any two build folders. Its docstring says the rest.
 `scripts/measure-header.js` measures the header, its language links or drop-down, and what sits
 between it and the page's content (a lane row) in a browser. Neither script is installed into the
 sites.
