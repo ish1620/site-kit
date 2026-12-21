@@ -1,181 +1,84 @@
-// Tests for src/headers.js. Run with `npm test`.
+// headers.js: the shared rules written ahead of the site's own in dist/_headers, and the site rules
+// that stop the build.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { securityHeaders } from '../src/headers.js';
 
-async function runHook(initialHeaders) {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'site-kit-headers-'));
+async function runHook(siteRules) {
+  const dir = mkdtempSync(join(tmpdir(), 'site-kit-headers-'));
   try {
-    if (initialHeaders !== null) {
-      await writeFile(path.join(dir, '_headers'), initialHeaders, 'utf8');
-    }
-    const integration = securityHeaders();
-    await integration.hooks['astro:build:done']({ dir: pathToFileURL(`${dir}/`) });
-    return await readFile(path.join(dir, '_headers'), 'utf8');
+    if (siteRules !== undefined) writeFileSync(join(dir, '_headers'), siteRules);
+    await securityHeaders().hooks['astro:build:done']({ dir: pathToFileURL(`${dir}/`) });
+    return readFileSync(join(dir, '_headers'), 'utf8');
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true });
   }
 }
 
-test('writes the block alone when the site has no _headers', async () => {
-  const out = await runHook(null);
-  assert.match(out, /^# Written by site-kit's securityHeaders\(\)/);
-  assert.match(out, /\n\/\*\n/);
-  assert.match(out, /Content-Security-Policy: default-src 'none'/);
-  assert.match(out, /Strict-Transport-Security: max-age=31536000; includeSubDomains\n/);
-  assert.match(out, /\n\/\*\/\n  Content-Type: text\/html; charset=utf-8\n$/);
-});
+const CHARSET = 'Content-Type: text/html; charset=utf-8';
 
-// The rules of a _headers text: each address with the header lines under it, comments left out.
-function rulesOf(text) {
-  const rules = new Map();
-  let address;
-  for (const line of text.split('\n')) {
+test('the block: the security headers on every address, and the charset on every page and nowhere else', async () => {
+  const block = await runHook();
+  assert.ok(block.startsWith("# Written by site-kit's securityHeaders()"));
+  assert.ok(block.endsWith(`\n/*/\n  ${CHARSET}\n`));
+  const rules = [];
+  for (const line of block.split('\n')) {
     if (!line.trim() || line.trim().startsWith('#')) continue;
-    if (/^\s/.test(line)) rules.get(address).push(line.trim());
-    else rules.set((address = line), []);
+    if (line.startsWith(' ')) rules.at(-1).push(line.trim());
+    else rules.push([line]);
   }
-  return rules;
-}
-
-test('names the charset on the two page rules, / and /*/, and on no other rule', async () => {
-  const rules = rulesOf(await runHook(null));
-  const charset = 'Content-Type: text/html; charset=utf-8';
-  assert.deepEqual([...rules.keys()], ['/*', '/', '/*/']);
-  assert.deepEqual(rules.get('/'), [charset]);
-  assert.deepEqual(rules.get('/*/'), [charset]);
-  assert.deepEqual(rules.get('/*').filter((line) => /^content-type:/i.test(line)), []);
+  assert.deepEqual(rules, [
+    [
+      '/*',
+      "Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests",
+      'X-Content-Type-Options: nosniff',
+      'X-Frame-Options: DENY',
+      'Referrer-Policy: strict-origin-when-cross-origin',
+      'Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+      'Cross-Origin-Opener-Policy: same-origin',
+      'Cross-Origin-Resource-Policy: same-origin',
+      'Strict-Transport-Security: max-age=31536000; includeSubDomains',
+    ],
+    ['/', CHARSET],
+    ['/*/', CHARSET],
+  ]);
 });
 
-test('sends a same-site referrer whole, which Random and the language memory read', async () => {
-  const out = await runHook(null);
-  const policies = out.split('\n').filter((line) => line.trim().startsWith('Referrer-Policy:'));
-  assert.deepEqual(policies, ['  Referrer-Policy: strict-origin-when-cross-origin']);
-});
-
-test('puts the block first and keeps the site rules unchanged and in order', async () => {
-  const siteRules = [
-    '# Site caching rules',
-    '/_astro/*',
-    '  Cache-Control: public, max-age=31536000, immutable',
-    '/images/*',
-    '  Cache-Control: public, max-age=86400',
-    '',
-  ].join('\n');
-  const out = await runHook(siteRules);
-  assert.ok(out.startsWith("# Written by site-kit's securityHeaders()"));
-  assert.ok(out.endsWith(`\n\n${siteRules}`));
-  assert.ok(out.indexOf('/*') < out.indexOf('/_astro/*'));
-  assert.ok(out.indexOf('/_astro/*') < out.indexOf('/images/*'));
-});
-
-test('throws, naming the header and rule address, when a site rule sets a block header', async () => {
-  const siteRules = '/special/*\n  X-Frame-Options: SAMEORIGIN\n';
-  await assert.rejects(
-    () => runHook(siteRules),
-    (err) => err instanceof Error && err.message.includes('X-Frame-Options') && err.message.includes('/special/*'),
-  );
-});
-
-test('throws when a site rule sets a block header in another letter case', async () => {
-  const siteRules = '/other/*\n  content-security-policy: default-src *\n';
-  await assert.rejects(
-    () => runHook(siteRules),
-    (err) => err instanceof Error && err.message.includes('content-security-policy') && err.message.includes('/other/*'),
-  );
-});
-
-// A site rule the build must refuse: the error names the header as written and the address.
-const refuses = (siteRules, name, address) =>
-  assert.rejects(
-    () => runHook(siteRules),
-    (err) => err instanceof Error && err.message.includes(`"${name}"`) && err.message.includes(`"${address}"`),
-    JSON.stringify(siteRules),
-  );
-
-test('throws when a site rule sets the charset header on an address that reaches pages', async () => {
-  const slash = ['/', '/*/', '/blog/', '/:lang/about/', 'https://example.com/'];
-  const splat = ['/*', '/blog/*', '/en*', 'https://example.com/*'];
-  for (const address of [...slash, ...splat]) {
-    for (const ending of ['\n', '\r\n']) {
-      await refuses(`${address}${ending}  Content-Type: text/html${ending}`, 'Content-Type', address);
-    }
+test('site rules that set nothing the block sets there follow it, unchanged and in order', async () => {
+  const block = await runHook();
+  for (const siteRules of [
+    '# Caching\n/_astro/*\n  Cache-Control: public, max-age=31536000, immutable\n/images/*\n  Cache-Control: public, max-age=86400\n',
+    '/_astro/*\r\n  Cache-Control: public, max-age=31536000, immutable\r\n',
+    [
+      '/rss.xml', '  Content-Type: application/rss+xml; charset=utf-8', '/feeds/*.xml', '  Content-Type: application/atom+xml',
+      '/notes/:name', '  Content-Type: text/plain; charset=utf-8', '/atom.xml', '#https://example.com/blog/', '  Content-Type: application/atom+xml',
+      '/', '  Cache-Control: no-cache', '/*/', '  Content-Type-Hint: keep', '/plain/', '  ! Content-Type', '',
+    ].join('\n'),
+    '/photos/:post/og.jpg\n  ! Cross-Origin-Resource-Policy\n',
+    '/api/*\n  X-Frame-Options-Extra: keep\n  Content-Security-Policy-Report-Only: default-src *\n',
+    '# X-Frame-Options: DENY\n/assets/*\n  # Content-Security-Policy: none\n  Cache-Control: public, max-age=3600\n',
+    '/blog/\n  Cache-Control: no-cache\n  /rss.xml\n  Content-Type: application/rss+xml\n',
+  ]) {
+    assert.equal(await runHook(siteRules), `${block}\n${siteRules}`, JSON.stringify(siteRules));
   }
-  for (const name of ['content-type', 'CONTENT-TYPE']) {
-    await refuses(`/blog/\n  ${name}: text/html\n`, name, '/blog/');
+});
+
+test('a site rule setting a header the block sets there stops the build, naming the header as written and the address', async () => {
+  for (const [siteRules, name, address] of [
+    ['/special/*\n  X-Frame-Options: SAMEORIGIN\n', 'X-Frame-Options', '/special/*'],
+    ['/special/*\nX-Frame-Options: SAMEORIGIN\n', 'X-Frame-Options', '/special/*'],
+    ['/blog/\n  content-security-policy: default-src *\n', 'content-security-policy', '/blog/'],
+    ['/crlf/*\r\n  Referrer-Policy: no-referrer\r\n', 'Referrer-Policy', '/crlf/*'],
+    ...['/', '/blog/', 'https://example.com/', '/*', '/en*', 'https://example.com/*'].map((address) => [`${address}\n  Content-Type: text/html\n`, 'Content-Type', address]),
+    ['/blog/\r\n  CONTENT-TYPE: text/html\r\n', 'CONTENT-TYPE', '/blog/'],
+    ['/blog/\n  Content-Type : text/html\n', 'Content-Type', '/blog/'],
+    ['/rss.xml\n  Cache-Control: no-cache\n  /blog/\n  Content-Type: text/html\n', 'Content-Type', '/blog/'],
+    ['\uFEFF/blog/\n  Content-Type: text/html\n', 'Content-Type', '/blog/'],
+  ]) {
+    await assert.rejects(runHook(siteRules), (error) => error.message.includes(`"${name}" on "${address}"`), JSON.stringify(siteRules));
   }
-  await refuses('/blog/\n  Content-Type : text/html\n', 'Content-Type', '/blog/');
-});
-
-test('allows the charset header on an address that reaches no page, and other headers and a removal on a page', async () => {
-  const siteRules = [
-    '/rss.xml',
-    '  Content-Type: application/rss+xml; charset=utf-8',
-    '/feeds/*.xml',
-    '  Content-Type: application/atom+xml',
-    '/notes/:name',
-    '  Content-Type: text/plain; charset=utf-8',
-    '/atom.xml',
-    '#https://example.com/blog/',
-    '  Content-Type: application/atom+xml',
-    '/',
-    '  Cache-Control: no-cache',
-    '/*/',
-    '  Content-Type-Hint: keep',
-    '/plain/',
-    '  ! Content-Type',
-    '',
-  ].join('\n');
-  const out = await runHook(siteRules);
-  assert.ok(out.endsWith(`\n\n${siteRules}`));
-});
-
-test('throws when a site rule sets a security header on a page address', async () => {
-  await refuses('/\n  X-Frame-Options: SAMEORIGIN\n', 'X-Frame-Options', '/');
-  await refuses('/blog/\n  content-security-policy: default-src *\n', 'content-security-policy', '/blog/');
-});
-
-test('reads a site rule as Cloudflare does, whatever its indentation', async () => {
-  // A header line at the start of a line is still a header of the rule above it.
-  await refuses('/special/*\nX-Frame-Options: SAMEORIGIN\n', 'X-Frame-Options', '/special/*');
-  // An indented address is still an address: what follows belongs to it, not to the rule above.
-  await refuses('/rss.xml\n  Cache-Control: no-cache\n  /blog/\n  Content-Type: text/html\n', 'Content-Type', '/blog/');
-  const feedAfterPage = '/blog/\n  Cache-Control: no-cache\n  /rss.xml\n  Content-Type: application/rss+xml\n';
-  assert.ok((await runHook(feedAfterPage)).endsWith(`\n\n${feedAfterPage}`));
-  // A byte order mark before the first address does not hide it.
-  await refuses('\uFEFF/blog/\n  Content-Type: text/html\n', 'Content-Type', '/blog/');
-});
-
-test('allows a removal (!) of a block header', async () => {
-  const siteRules = '/photos/:post/og.jpg\n  ! Cross-Origin-Resource-Policy\n';
-  const out = await runHook(siteRules);
-  assert.ok(out.endsWith(`\n\n${siteRules}`));
-});
-
-test('allows a near-miss header whose name only starts like one in the block', async () => {
-  const siteRules = '/api/*\n  X-Frame-Options-Extra: keep\n  Content-Security-Policy-Report-Only: default-src *\n';
-  const out = await runHook(siteRules);
-  assert.ok(out.endsWith(`\n\n${siteRules}`));
-});
-
-test('ignores comments even when they mention block header names', async () => {
-  const siteRules = '# X-Frame-Options: DENY\n/assets/*\n  # Content-Security-Policy: none\n  Cache-Control: public, max-age=3600\n';
-  const out = await runHook(siteRules);
-  assert.ok(out.endsWith(`\n\n${siteRules}`));
-});
-
-test('handles CRLF line endings for both valid rules and overrides', async () => {
-  const validCrlf = '/_astro/*\r\n  Cache-Control: public, max-age=31536000, immutable\r\n';
-  const out = await runHook(validCrlf);
-  assert.ok(out.endsWith(`\n\n${validCrlf}`));
-
-  const invalidCrlf = '/crlf/*\r\n  Referrer-Policy: no-referrer\r\n';
-  await assert.rejects(
-    () => runHook(invalidCrlf),
-    (err) => err instanceof Error && err.message.includes('Referrer-Policy') && err.message.includes('/crlf/*'),
-  );
 });

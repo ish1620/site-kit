@@ -1,86 +1,51 @@
-// Tests for src/remember-lang.js. Run with `npm test`.
+// remember-lang.js: which click chooses a language, and the listener that saves it in the browser,
+// once per document however many bundles import it (and none outside a browser, as here).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chosenLanguage } from '../src/remember-lang.js';
 
-// A made-up link: just what chosenLanguage() reads (closest() for the selector it uses).
-function link(attrs, within) {
-  const el = {
+function link(attrs, inLanguageLinks = true) {
+  const element = {
     getAttribute: (name) => attrs[name] ?? null,
     closest: (selector) => {
       assert.equal(selector, ':is(.kit-langs, .kit-langmenu) a[data-lang]');
-      return within && 'data-lang' in attrs ? el : null;
+      return inLanguageLinks && 'data-lang' in attrs ? element : null;
     },
   };
-  return el;
+  return element;
 }
+const es = link({ 'data-lang': 'es' });
 
-test('a plain click on a language link gives its code', () => {
-  assert.equal(chosenLanguage({ target: link({ 'data-lang': 'es' }, true), button: 0 }), 'es');
+test('only a plain click on a language link chooses its language', () => {
+  assert.equal(chosenLanguage({ target: es, button: 0 }), 'es');
+  for (const [why, event] of [
+    ...['metaKey', 'ctrlKey', 'altKey', 'shiftKey'].map((key) => [key, { target: es, [key]: true }]),
+    ['middle button', { target: es, button: 1 }],
+    ['another link', { target: link({ href: '/a/' }) }],
+    ['outside the language links', { target: link({ 'data-lang': 'es' }, false) }],
+    ['not an element', { target: { nodeType: 3 } }],
+    ['no target', { target: null }],
+  ]) assert.equal(chosenLanguage({ button: 0, ...event }), undefined, why);
 });
 
-test('a click that opens a new tab, or no language link, gives none', () => {
-  const es = link({ 'data-lang': 'es' }, true);
-  for (const key of ['metaKey', 'ctrlKey', 'altKey', 'shiftKey']) assert.equal(chosenLanguage({ target: es, button: 0, [key]: true }), undefined, key);
-  assert.equal(chosenLanguage({ target: es, button: 1 }), undefined, 'middle button');
-  assert.equal(chosenLanguage({ target: link({ href: '/a/' }, true), button: 0 }), undefined, 'another link');
-  assert.equal(chosenLanguage({ target: link({ 'data-lang': 'es' }, false), button: 0 }), undefined, 'outside the language blocks');
-  assert.equal(chosenLanguage({ target: { nodeType: 3 }, button: 0 }), undefined, 'not an element');
-  assert.equal(chosenLanguage({ target: null, button: 0 }), undefined, 'no target');
-});
-
-test('outside a browser the module registers nothing and throws nothing', async () => {
-  assert.equal(typeof globalThis.document, 'undefined');
-  await import('../src/remember-lang.js?again');
-});
-
-// The wiring, on a made-up document: the module is imported twice under other addresses, so Node
-// runs it as two bundles would.
-let copies = 0;
-async function wiredDocument() {
+test('in a browser: one listener from two copies; it saves a choice, and a blocked storage breaks nothing', async (t) => {
   const listeners = [];
-  const doc = { addEventListener: (type, fn) => listeners.push([type, fn]) };
-  globalThis.document = doc;
+  globalThis.document = { addEventListener: (type, fn) => listeners.push([type, fn]) };
   try {
-    await import(`../src/remember-lang.js?copy=${++copies}`);
-    await import(`../src/remember-lang.js?copy=${++copies}`);
+    await import('../src/remember-lang.js?copy=1');
+    await import('../src/remember-lang.js?copy=2');
   } finally {
     delete globalThis.document;
   }
-  const click = (event) => { for (const [type, fn] of listeners) if (type === 'click') fn({ button: 0, ...event }); };
-  return { listeners, click };
-}
-// A storage that keeps what is set, or throws as a browser with storage blocked does.
-function storage({ throws = false } = {}) {
-  const saved = {};
-  return { saved, setItem(key, value) { if (throws) throw new Error('blocked'); saved[key] = value; } };
-}
-
-test('wired: two copies register one listener', async () => {
-  const { listeners } = await wiredDocument();
   assert.deepEqual(listeners.map(([type]) => type), ['click']);
-});
-
-test('wired: a click on a language link stores its code; a click elsewhere stores nothing', async () => {
-  const { click } = await wiredDocument();
-  globalThis.localStorage = storage();
-  try {
-    click({ target: link({ href: '/a/' }, true) });
-    click({ target: link({ 'data-lang': 'ja' }, true), metaKey: true });
-    assert.deepEqual(globalThis.localStorage.saved, {}, 'nothing for another link or a new-tab click');
-    click({ target: link({ 'data-lang': 'ja' }, true) });
-    assert.deepEqual(globalThis.localStorage.saved, { lang: 'ja' });
-  } finally {
-    delete globalThis.localStorage;
-  }
-});
-
-test('wired: a storage that throws breaks nothing', async () => {
-  const { click } = await wiredDocument();
-  globalThis.localStorage = storage({ throws: true });
-  try {
-    assert.doesNotThrow(() => click({ target: link({ 'data-lang': 'es' }, true) }));
-  } finally {
-    delete globalThis.localStorage;
-  }
+  const click = (target) => listeners[0][1]({ target, button: 0 });
+  const saved = {};
+  t.after(() => delete globalThis.localStorage);
+  globalThis.localStorage = { setItem: (key, value) => { saved[key] = value; } };
+  click(link({ href: '/a/' }));
+  assert.deepEqual(saved, {});
+  click(link({ 'data-lang': 'ja' }));
+  assert.deepEqual(saved, { lang: 'ja' });
+  globalThis.localStorage = { setItem() { throw new Error('blocked'); } };
+  assert.doesNotThrow(() => click(es));
 });

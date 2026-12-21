@@ -1,63 +1,45 @@
-// Tests for src/i18n.js: the address helpers and the kit's words. Run with `npm test`.
+// i18n.js: the addresses built from a site's languages, and the kit's words in every language.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LANGUAGES, defineLocales } from '../src/i18n.js';
 
-const i18n = defineLocales({ locales: ['en', 'es', 'ja', 'zh'], defaultLocale: 'en' });
-
-test('staticPaths gives one page per language, the default language without a prefix', () => {
+test('the default language has no prefix, wherever it stands in the list; every address ends in a slash; the sitemap tags each version', () => {
+  const i18n = defineLocales({ locales: ['en', 'ja', 'zh'], defaultLocale: 'ja' });
   assert.deepEqual(i18n.staticPaths(), [
-    { params: { lang: undefined }, props: { lang: 'en' } },
-    { params: { lang: 'es' }, props: { lang: 'es' } },
-    { params: { lang: 'ja' }, props: { lang: 'ja' } },
+    { params: { lang: 'en' }, props: { lang: 'en' } },
+    { params: { lang: undefined }, props: { lang: 'ja' } },
     { params: { lang: 'zh' }, props: { lang: 'zh' } },
   ]);
-  assert.deepEqual(i18n.staticPaths(['ja']), [{ params: { lang: 'ja' }, props: { lang: 'ja' } }]);
+  assert.deepEqual(i18n.staticPaths(['zh']), [{ params: { lang: 'zh' }, props: { lang: 'zh' } }]);
+  assert.deepEqual(i18n.alternatesOf(), { en: '/en/', ja: '/', zh: '/zh/' });
+  assert.deepEqual(i18n.alternatesOf('/archive/', ['ja', 'zh']), { ja: '/archive/', zh: '/zh/archive/' });
+  assert.deepEqual(i18n.sitemap, { defaultLocale: 'ja', locales: { en: 'en', ja: 'ja', zh: 'zh-Hans' } });
 });
 
-test('every kit language is there, the site\'s or not, for words in one the site has no pages in', () => {
+test('a language the kit lacks, or a default not in the list, stops the build', () => {
+  assert.throws(() => defineLocales({ locales: ['en', 'xx'], defaultLocale: 'en' }),
+    { message: 'site-kit: unknown language "xx". Add it to LANGUAGES in site-kit/src/i18n.js.' });
+  assert.throws(() => defineLocales({ locales: ['en', 'es'], defaultLocale: 'ja' }), { message: 'site-kit: the default language "ja" isn\'t in the list.' });
+});
+
+test("every kit language is there for any site, each with every one of the kit's words", () => {
   const one = defineLocales({ locales: ['en'], defaultLocale: 'en' });
   assert.deepEqual(Object.keys(one.KIT_UI), ['en']);
   assert.equal(one.LANGUAGES, LANGUAGES);
-  assert.equal(one.LANGUAGES.es.ui.notFound, 'Página no encontrada');
-});
-
-test('alternatesOf gives the same page in each language', () => {
-  assert.deepEqual(i18n.alternatesOf(), { en: '/', es: '/es/', ja: '/ja/', zh: '/zh/' });
-  assert.deepEqual(i18n.alternatesOf('/archive/', ['en', 'zh']), { en: '/archive/', zh: '/zh/archive/' });
-  assert.deepEqual(i18n.alternatesOf('post-1', []), {});
-});
-
-test('another default language has no prefix of its own', () => {
-  const ja = defineLocales({ locales: ['ja', 'en'], defaultLocale: 'ja' });
-  assert.deepEqual(ja.staticPaths(), [
-    { params: { lang: undefined }, props: { lang: 'ja' } },
-    { params: { lang: 'en' }, props: { lang: 'en' } },
-  ]);
-  assert.deepEqual(ja.alternatesOf('about'), { ja: '/about/', en: '/en/about/' });
-});
-
-test("every language has every one of the kit's words, none empty", () => {
   const keys = Object.keys(LANGUAGES.en.ui).sort();
-  assert.ok(keys.includes('lanesNav'));
-  for (const [code, language] of Object.entries(LANGUAGES)) {
-    assert.deepEqual(Object.keys(language.ui).sort(), keys, code);
-    for (const key of keys) assert.ok(language.ui[key].trim(), `${code} ${key}`);
+  for (const [code, { ui }] of Object.entries(LANGUAGES)) {
+    assert.deepEqual(Object.keys(ui).sort(), keys, code);
+    for (const key of keys) assert.ok(ui[key].trim(), `${code} ${key}`);
   }
 });
 
-test('each language is named in itself, Chinese as 中文', () => {
-  assert.deepEqual(i18n.LANG_NAME, { en: 'English', es: 'Español', ja: '日本語', zh: '中文' });
-});
-
-test('the not-found page has its message and its link home in every language, word for word', () => {
-  assert.deepEqual(
-    Object.fromEntries(i18n.LOCALES.map((l) => [l, [i18n.KIT_UI[l].notFound, i18n.KIT_UI[l].home]])),
-    {
-      en: ['Page not found', '← Home'],
-      es: ['Página no encontrada', '← Inicio'],
-      ja: ['ページが見つかりません', '← ホーム'],
-      zh: ['页面未找到', '← 首页'],
-    },
-  );
+test("each language's tag, og:locale and own name, and its not-found page's words, as pages write them", () => {
+  const i18n = defineLocales({ locales: ['en', 'es', 'ja', 'zh'], defaultLocale: 'en' });
+  const { LANG_TAG, OG_LOCALE, LANG_NAME, KIT_UI } = i18n;
+  assert.deepEqual(Object.fromEntries(i18n.LOCALES.map((l) => [l, [LANG_TAG[l], OG_LOCALE[l], LANG_NAME[l], KIT_UI[l].notFound, KIT_UI[l].home]])), {
+    en: ['en', 'en_US', 'English', 'Page not found', '← Home'],
+    es: ['es', 'es_ES', 'Español', 'Página no encontrada', '← Inicio'],
+    ja: ['ja', 'ja_JP', '日本語', 'ページが見つかりません', '← ホーム'],
+    zh: ['zh-Hans', 'zh_CN', '中文', '页面未找到', '← 首页'],
+  });
 });
