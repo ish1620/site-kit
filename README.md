@@ -2,85 +2,49 @@
 
 Shared Astro building blocks for a few personal sites. Each block is built the same way on every
 site; each site sets its look with `--kit-*` CSS variables. Made for those sites; not a
-general-purpose package.
+general-purpose package. What each block takes and does is in the comments at the top of its file
+in `src/`.
 
 ## Blocks
 
-- `site-kit/i18n`: `defineLocales({ locales, defaultLocale })`: language tags, names, addresses
-  (`localePath()`, `langParam()`, `staticPaths()` for a page in every language, `alternatesOf()`
-  for the same page's other languages) and the sitemap's language settings.
-- `site-kit/content`: for content kept in one folder per language (`<lang>/<slug>.md`):
-  `langOf()`, `slugOf()`, `isScheduled()`, `languagesOf()` and `checkTranslations()` (every
-  language version's front matter matches the original's, apart from the translated fields)
-  work on the entries the site passes in. `isDateAlone()` is true for a Date that is a whole
-  day in UTC, for a schema's check. `isoDate()` writes it as `2026-12-01`, for `<time datetime>`,
-  structured data and the publish block.
-- `site-kit/publish`: `publishPost({ slug, root, i18n, site, today, pagePath, build })` sets
-  `publishDate` to today's date alone in every language version of a post
-  (`src/content/posts/<lang>/<slug>.md`) and takes off `draft: true`, then runs the site's `build`
-  and checks that `dist/` has each version's page and that each language's feed lists the post.
-  It changes nothing when it refuses, and puts every changed file back when anything fails after
-  the first write.
-  Ctrl-C during the build stops the build, and the files are still put back.
-- `site-kit/SiteHead.astro`: the tags a page's `<head>` starts with (title, description, icons,
-  canonical, hreflang, an optional RSS feed link, link previews with an optional description of the
-  image, JSON-LD).
-- `site-kit/SkipLink.astro`: "Skip to content", shown on keyboard focus; `uiLang` gives it in
-  another of the kit's languages than the page's (a site whose navigation speaks another).
-- `site-kit/SiteHeader.astro`: a sticky header; the slot is the site's name or logo, the language
-  links sit on the right (a site with one language has none). A site that fills its `languages`
-  slot (`<LanguageMenu slot="languages" .../>`) gets that there instead.
-- `site-kit/LanguageNav.astro`: the language links, a row of codes, and remembering the chosen
-  language.
-- `site-kit/LanguageMenu.astro`: the languages as a drop-down (the browser's own `<details>`): the
-  current code, and open, every language under its own name; remembers the choice like the codes.
-- `site-kit/LaneRow.astro`: the lanes under the header: a row of links while it fits, a picker
-  showing the page's lane when it would overflow; the site passes the lanes, the picker's label and
-  the row's name (`KIT_UI[lang].lanesNav`, or its own), its own items (a menu) in the slot, and
-  `lang` when the labels are in another language than the page (on the labels only; the row's name
-  stays in the page's language). Until its script measures the row, the
-  site's CSS guesses: it shows the picker below the narrowest window its row fits, with
-  `@media (width < …) { .kit-lane-row:not([data-lanes]) .kit-lanes { height: 0; visibility: hidden;
-  overflow: hidden } .kit-lane-row:not([data-lanes]) .kit-lane-picker { display: block } }`.
-- `site-kit/LaneMenu.astro`: a menu in the lane row, in LaneRow's slot: its name (dark and
-  underlined when the page is under it, `current`) opens a panel the site fills with its links or
-  a grid of them; in the row the panel hangs under the name, in the picker it unfolds in place.
+- `site-kit/i18n`: `defineLocales()`: language tags, names, addresses and the sitemap's settings.
+- `site-kit/content`: helpers for content kept in one folder per language (`<lang>/<slug>.md`),
+  among them `checkTranslations()`, which stops a build when a translation's front matter differs
+  from the original's beyond the translated fields.
+- `site-kit/publish`: `publishPost()` dates every language version of a post today and takes off
+  `draft: true`, runs the site's build, checks each version's page and feed, and puts every changed
+  file back when anything fails.
+- `site-kit/SiteHead.astro`: the tags a page's `<head>` starts with.
+- `site-kit/SkipLink.astro`: "Skip to content", shown on keyboard focus.
+- `site-kit/SiteHeader.astro`: a sticky header, the site's name or logo in its slot, the language
+  links on the right (`LanguageNav.astro`, a row of codes), or a drop-down a site puts in its
+  `languages` slot (`LanguageMenu.astro`). Both remember the chosen language.
+- `site-kit/LaneRow.astro` and `site-kit/LaneMenu.astro`: the lanes under the header, a row of
+  links while it fits and a picker when it would overflow, and a menu in that row. Until its script
+  measures the row, the site's CSS guesses: it shows the picker below the narrowest window its row
+  fits, with `@media (width < …) { .kit-lane-row:not([data-lanes]) .kit-lanes { height: 0;
+  visibility: hidden; overflow: hidden } .kit-lane-row:not([data-lanes]) .kit-lane-picker {
+  display: block } }`.
 - Menus: the drop-down, the lane picker and any `<details data-kit-menu>` of the site's close on a
-  press outside them and on Escape (the innermost first, the focus back on its summary), and when a
-  link in them is chosen.
-- `site-kit/Pager.astro`: the page numbers under a list: ← and →, and at most seven numbers and
-  "…" gaps between them; the site gives each page's address (`href`).
-- `site-kit/RandomLink.astro` and `site-kit/RandomPage.astro`: Random. Every Random link is a plain
-  link to `/random/` in its language (shown from two items); that page, the site's
-  `src/pages/[...lang]/random.astro` drawing `RandomPage` with the slugs to pick from, is bare and
-  jumps to one of them, never the page the visitor came from, before anything is drawn.
-- `site-kit/SiteFooter.astro`: the footer: the site's links (About, say), then "© year name".
-- `site-kit/NotFound.astro`: the body of the "page not found" page, in every language the site
-  has: the message as a heading in the default language, a line for each other language, and a
-  link to each language's home, named in that language; `uiLang` gives the default language's
-  heading and link in another of the kit's languages. The site's `src/pages/404.astro` draws it
-  inside its own layout.
-- `scripts/wordmark.py <Archivo-VF.ttf> <text> <out>`: draws a text in Archivo Black Expanded as
-  one SVG path in the text colour; with a site's `src/components/Wordmark.astro` as `<out>`, the
-  output is the whole component. Run it from a site's folder beside the kit
-  (`../site-kit/scripts/wordmark.py`) with the kit's Python packages (`requirements.txt` says how
-  to set them up); it isn't installed into the sites.
-- `site-kit/routes`: `robotsTxt()` and `langRedirect()` for `/robots.txt` and `/lang-redirect.js`
-  (which sites need the second: `langRedirect()`'s comment).
-- `site-kit/feed`: `feedPath()` for a language's feed address (`/rss.xml`, `/es/rss.xml`) and
-  `feedOptions()` for the options a site's `src/pages/[...lang]/rss.xml.ts` passes to `rss()` from
+  press outside them, on Escape, and when a link in them is chosen.
+- `site-kit/Pager.astro`: the page numbers under a list.
+- `site-kit/RandomLink.astro` and `site-kit/RandomPage.astro`: Random, a link to a bare `/random/`
+  page that jumps to one of the site's pages before anything is drawn.
+- `site-kit/SiteFooter.astro`: the footer: the site's links, then "© year name".
+- `site-kit/NotFound.astro`: the body of the "page not found" page, in every language the site has.
+- `site-kit/routes`: `robotsTxt()` and `langRedirect()` for `/robots.txt` and `/lang-redirect.js`.
+- `site-kit/feed`: `feedPath()` and `feedOptions()`, for one RSS feed per language with
   `@astrojs/rss` (which the site installs).
 - `site-kit/markdown`: rules for Astro's Sätteri Markdown processor (`@astrojs/markdown-satteri`,
-  which the site installs), written for a site's Markdown files, not for MDX:
-  `lineBreaks` keeps single line breaks; `newTabLinks` opens each link in a text in a new tab,
-  except one to a place on the same page (`#…`), and stops the build on a link written by
-  reference; `noRawHtml` stops the build on raw HTML in a text;
-  `figures(figure)` makes each image on a line of its own (a blank line before and after) the
-  figure the site's `figure({ src, alt, title, file })` describes, and stops the build on an image
-  anywhere else or written by reference. What stands inside an image's description is read as
-  words: the processor flattens it to alt text, which `figure()` judges.
-- `site-kit/headers`: `securityHeaders()`, an Astro integration that writes the shared rules into
-  `dist/_headers` ahead of the site's own: the `/*` security headers and every page's charset.
+  which the site installs): `lineBreaks`, `newTabLinks`, `noRawHtml` and `figures(figure)`.
+- `site-kit/headers`: `securityHeaders()`, which writes the shared security headers (a strict CSP
+  among them) and every page's charset into `dist/_headers` ahead of the site's own rules. For the
+  CSP, the site keeps every style and script in a file: `build: { inlineStylesheets: 'never' }` and
+  `vite: { build: { assetsInlineLimit: 0 } }` in `astro.config.mjs`.
+- `scripts/wordmark.py <Archivo-VF.ttf> <text> <out>`: draws a text in Archivo Black Expanded as
+  one SVG path in the text colour; with a site's `src/components/Wordmark.astro` as `<out>`, the
+  output is the whole component. Run it from a site's folder beside the kit with the kit's Python
+  packages (`requirements.txt` says how to set them up); it isn't installed into the sites.
 
 ## Look
 
@@ -150,23 +114,3 @@ Reach variables and `--kit-langmenu-lift` need a unit (`0px`, not `0`): they are
 builds, prints each distinct change once with how many files share it, and runs each site's own
 tests: `before`, the change, then `after` (or `after --release` once the sites install the released
 tag). `compare <build A> <build B>` compares any two build folders. Its docstring says the rest.
-
-## Security headers
-
-`securityHeaders()` writes the shared `/*` security-header block (strict CSP, `X-Content-Type-Options`,
-`X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`,
-`Cross-Origin-Resource-Policy`, `Strict-Transport-Security`) to `dist/_headers` ahead of the site's
-own `public/_headers` rules (caching, `!` removals), and stops the build if a site rule sets a
-header the block already sets.
-
-It also names every page's charset in the response header, `Content-Type: text/html; charset=utf-8`
-on `/` and `/*/`, since Cloudflare serves `text/html` without one and a client that reads only the
-header would have to guess. A page is an address ending in a slash; a site rule that sets
-`Content-Type` on an address that reaches pages (one ending in a slash or in a splat) stops the
-build too.
-
-The blocks contain no inline code. For the policy without `'unsafe-inline'`, the site also sets
-`build: { inlineStylesheets: 'never' }` and `vite: { build: { assetsInlineLimit: 0 } }` in
-`astro.config.mjs`, so Astro keeps every style and script in a file. A path that needs an
-exception (for instance, an image loaded by another origin) drops the header after the block with
-`! <Header>` in `public/_headers`.
