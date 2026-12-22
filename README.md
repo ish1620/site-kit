@@ -25,8 +25,9 @@ general-purpose package. What each block takes and does is in the comments of it
   fits, with `@media (width < …) { .kit-lane-row:not([data-lanes]) .kit-lanes { height: 0;
   visibility: hidden; overflow: hidden } .kit-lane-row:not([data-lanes]) .kit-lane-picker {
   display: block } }`.
-- Menus: the drop-down, the lane picker and any `<details data-kit-menu>` of the site's close on a
-  press outside them, on Escape, and when a link in them is chosen.
+- Menus: the drop-down, the lane picker and, on a page that draws either, any
+  `<details data-kit-menu>` of the site's close on a press outside them, on Escape, and when a link
+  in them is chosen.
 - `site-kit/Pager.astro`: the page numbers under a list.
 - `site-kit/RandomLink.astro` and `site-kit/RandomPage.astro`: Random, a link to a bare `/random/`
   page that jumps to one of the site's pages before anything is drawn.
@@ -41,10 +42,11 @@ general-purpose package. What each block takes and does is in the comments of it
   among them) and every page's charset into `dist/_headers` ahead of the site's own rules. For the
   CSP, the site keeps every style and script in a file: `build: { inlineStylesheets: 'never' }` and
   `vite: { build: { assetsInlineLimit: 0 } }` in `astro.config.mjs`.
-- `scripts/wordmark.py <Archivo-VF.ttf> <text> <out>`: draws a text in Archivo Black Expanded as
-  one SVG path in the text colour; with a site's `src/components/Wordmark.astro` as `<out>`, the
-  output is the whole component. Run it from a site's folder beside the kit with the kit's Python
-  packages (`requirements.txt` says how to set them up); it isn't installed into the sites.
+- `scripts/wordmark.py`: draws a text in Archivo Black Expanded as one SVG path in the text
+  colour; with a site's `src/components/Wordmark.astro` as `<out>`, the output is the whole
+  component. From a site's folder beside the kit, with the packages `requirements.txt` sets up:
+  `../site-kit/.venv/bin/python -I ../site-kit/scripts/wordmark.py <Archivo-VF.ttf> <text> <out>`.
+  It isn't installed into the sites.
 
 ## Look
 
@@ -110,7 +112,8 @@ Reach variables and `--kit-langmenu-lift` need a unit (`0px`, not `0`): they are
 ## Checking the sites after a change
 
 `npm test` runs the tests (Node's own runner and Python's `unittest`; no dependency).
-`scripts/check_sites.py` builds every site before and after a change to a block, compares the
-builds, prints each distinct change once with how many files share it, and runs each site's own
-tests: `before`, the change, then `after` (or `after --release` once the sites install the released
-tag). `compare <build A> <build B>` compares any two build folders. Its docstring says the rest.
+`python3 -I scripts/check_sites.py` builds every site before and after a change to a block,
+compares the builds, prints each distinct change once with how many files share it, and runs each
+site's own tests: `before`, the change, then `after` (or `after --release` once the sites install
+the released tag). `compare <build A> <build B>` compares any two build folders. Its docstring says
+the rest.
