@@ -90,8 +90,10 @@ test('figures: an image alone in a top-level paragraph is the figure the site de
 test("figures: any other image, or the site's refusal, stops the build with nothing written", () => {
   for (const [where, path] of [
     ['beside other nodes', [root(), paragraph([text('Before.')])]],
+    ['in a link', [root(), paragraph(), { type: 'link' }]],
     ['in a heading', [root(), { type: 'heading' }]],
     ["in a list item's paragraph", [root(), { type: 'list' }, { type: 'listItem' }, paragraph()]],
+    ["in a quote's paragraph", [root(), { type: 'blockquote' }, paragraph()]],
     ['in a paragraph of a node not known here', [root(), { type: 'containerDirective' }, paragraph()]],
   ]) {
     const { image, set, ctx } = imageIn(...path);
@@ -108,6 +110,7 @@ test("figures: any other image, or the site's refusal, stops the build with noth
 test('noRawHtml: raw HTML stops the build, naming the file and the start of the tag', () => {
   for (const [value, start] of [
     ['<div class="x">\nText\n</div>', '<div class="x">'],
+    ['<!-- a note -->', '<!-- a note -->'],
     ['  <img src="/a.svg"\n  alt="x">', '<img src="/a.svg"'],
     [`<p title="${'x'.repeat(100)}">`, `<p title="${'x'.repeat(70)}`],
   ]) {
