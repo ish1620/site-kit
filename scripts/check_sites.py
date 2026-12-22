@@ -13,13 +13,14 @@ dist/ moved aside, so a build that writes nothing can't pass the old one.
 The comparison is exact, except that a hashed name in _astro/ is read as the name without its hash
 and a digest of the file's content, the names it holds read the same way: a hash that moved with no
 change in content counts as the same, a changed file it reaches doesn't. Each distinct change is
-printed once, with how many files share it and the first of them: a change made on every page is
-one entry, and any other change is an entry of its own. Read every entry.
+printed once and in full, with how many files share it and the first of them: a change made the same
+way on every page is one entry, one whose text differs from page to page (each page's own address,
+say) an entry per page. Read every entry.
 
 Exit status: 0 when nothing differs and no site's tests fail (a site with no test script is named);
-1 when something differs or a suite fails; 2 when nothing could be compared: a usage error, no
-site, the wrong kit installed, a failed build, a build folder missing or without a page, or assets
-that refer to each other in a cycle.
+1 when something differs or a suite fails; 2 when the check stopped short: a usage error, no site,
+the wrong kit installed, a failed build (the sites after it go unchecked), a build folder missing or
+without a page, or assets that share a name or refer to each other in a cycle.
 """
 import difflib
 import hashlib
@@ -45,7 +46,6 @@ HASHED = re.compile(rb'(.+)\.[A-Za-z0-9_-]{8}(\.[A-Za-z0-9]+)')
 MARKUP = re.compile(rb'<[^>]*>?|[^<]+')
 TAG_PART = re.compile(rb'<[^\s>]*|\s+[^\s=>]+(?:\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]*))?|\s*/?>')
 PLAIN = re.compile(rb'[^;{},\n]*[;{},\n]|[^;{},\n]+')
-SHOWN = 100  # distinct changes printed at most
 
 
 class CheckError(Exception):
@@ -68,7 +68,11 @@ class Build:
         self.files = {p.relative_to(root) for p in root.rglob('*') if p.is_file() and p.relative_to(root).parts[0] != '_astro'}
         if not any(f.suffix == '.html' for f in self.files):
             raise CheckError(f'no HTML page in {root}')
-        self.paths = {p.name.encode(): p for p in sorted((root / '_astro').rglob('*')) if p.is_file()}
+        assets = [p for p in sorted((root / '_astro').rglob('*')) if p.is_file()]
+        self.paths = {p.name.encode(): p for p in assets}
+        if len(self.paths) < len(assets):
+            twice = next(name for name, count in Counter(p.name for p in assets).items() if count > 1)
+            raise CheckError(f'two assets named {twice} in {root}')
         self.keys, chain = {}, []
 
         def key(name):  # from the leaves up: a file's key holds the keys of the names it holds
@@ -110,22 +114,22 @@ def pieces(data: bytes, markup: bool) -> list:
 
 
 def edits(old: list, cur: list) -> list:
-    """Each change as (removed, added, the 3 pieces before it). The equal ends are set aside first:
-    difflib is slow on a long page whose pieces repeat."""
+    """Each change as (removed, added, the 3 pieces before it). The equal ends are set aside first, and
+    a piece found all through a long file starts no match (difflib's autojunk): without both, a file
+    changed throughout takes minutes. Neither can make two different pieces read as equal."""
     head, both = 0, min(len(old), len(cur))
     while head < both and old[head] == cur[head]:
         head += 1
     tail = 0
     while tail < both - head and old[-1 - tail] == cur[-1 - tail]:
         tail += 1
-    ops = difflib.SequenceMatcher(None, old[head:len(old) - tail], cur[head:len(cur) - tail], autojunk=False).get_opcodes()
+    ops = difflib.SequenceMatcher(None, old[head:len(old) - tail], cur[head:len(cur) - tail]).get_opcodes()
     return [(tuple(old[head + i1:head + i2]), tuple(cur[head + j1:head + j2]), old[max(0, head + i1 - 3):head + i1])
             for op, i1, i2, j1, j2 in ops if op != 'equal']
 
 
-def shown(data: bytes, width=200) -> str:
-    text = data.decode('utf-8', 'replace').replace('\r', '\\r').replace('\n', '\\n').replace('\t', '\\t')
-    return text if len(text) <= width else text[:width] + '…'
+def shown(data: bytes) -> str:
+    return data.decode('utf-8', 'replace').replace('\r', '\\r').replace('\n', '\\n').replace('\t', '\\t')
 
 
 def compare(before: Path, after: Path) -> bool:
@@ -165,15 +169,13 @@ def compare(before: Path, after: Path) -> bool:
             print(f'  {label} ({len(names)}): ' + ', '.join(names[:20]) + (' …' if len(names) > 20 else ''))
     if changed:
         print(f'  files changed: {changed}; distinct changes: {len(changes)}')
-    for (removed, put), (times, files, first, context) in list(changes.items())[:SHOWN]:
+    for (removed, put), (times, files, first, context) in changes.items():
         print(f'  {len(files)} file{"s" * (len(files) != 1)}, {times} time{"s" * (times != 1)}, first {first}:')
         if context:
-            print(f'    … {shown(b"".join(context))}')
+            print(f'    … {shown(b"".join(context))[-200:]}')
         for sign, part in (('-', removed), ('+', put)):
             if part:
                 print(f'    {sign} {shown(b"".join(part))}')
-    if len(changes) > SHOWN:
-        print(f'  … and {len(changes) - SHOWN} more distinct changes')
     same = not (gone or new or changed)
     print('  identical' if same else '  DIFFERENT')
     return same

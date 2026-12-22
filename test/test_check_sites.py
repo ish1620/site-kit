@@ -19,8 +19,8 @@ BUILD = {'index.html': PAGE, '_astro/Base.CIX-Jlc-.css': 'a{color:red}b{color:bl
 TAG, LINK = 'github:someone/site-kit#v1.0.0', 'file:../kit'
 COPIES = '''node -e "require('fs').cpSync('out','dist',{recursive:true})"'''
 NOTHING, FAILS = 'node -e ""', 'node -e "process.exit(3)"'
-PASSES = '''node -e "console.log('PASS-MARKER')"'''
-FAILING = '''node -e "console.log('FAIL-'+'MARKER');process.exit(1)"'''
+PASSES = '''node -e "require('fs').writeFileSync('dist/extra.txt','')"'''  # as a test that builds again may
+FAILING = '''node -e "console.log('HEAD-'+'MARKER'+'x'.repeat(4000));console.log('FAIL-'+'MARKER');process.exit(1)"'''
 
 
 def write(root: Path, files: dict):
@@ -35,9 +35,9 @@ class Case(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp)
         (self.tmp / 'tmp').mkdir()
 
-    def run_script(self, script, *args):
+    def run_script(self, script, *args, timeout=None):
         run = subprocess.run([sys.executable, '-I', '-B', str(script), *map(str, args)], capture_output=True,
-                             text=True, env={**os.environ, 'TMPDIR': str(self.tmp / 'tmp')})
+                             text=True, env={**os.environ, 'TMPDIR': str(self.tmp / 'tmp')}, timeout=timeout)
         return run.returncode, run.stdout + run.stderr
 
     def assertLine(self, out, *fragments):
@@ -47,10 +47,10 @@ class Case(unittest.TestCase):
 
 
 class Compare(Case):
-    def compare(self, before: dict, after: dict, status: int):
+    def compare(self, before: dict, after: dict, status: int, timeout=None):
         write(self.tmp / 'before', before)
         write(self.tmp / 'after', after)
-        got, out = self.run_script(SCRIPT, 'compare', self.tmp / 'before', self.tmp / 'after')
+        got, out = self.run_script(SCRIPT, 'compare', self.tmp / 'before', self.tmp / 'after', timeout=timeout)
         self.assertEqual(got, status, out)
         return out
 
@@ -99,13 +99,29 @@ class Compare(Case):
         self.assertLine(out, 'only before (1): gone.html')
         self.assertLine(out, 'only after (1): robots.txt')
 
+    def test_every_change_is_printed_in_full_however_many(self):
+        before = {f'{n}/index.html': PAGE for n in range(120)}
+        after = {f'{n}/index.html': PAGE.replace('<h1>Home', f'<h1>Home {n}') for n in range(120)}
+        rules = ''.join(f'.r{n}{{margin:{n}px}}' for n in range(40))  # the last change, and a long one
+        after['_astro/Base.CIX-Jlc-.css'] = 'a{color:red}' + rules + 'b{color:blue}'
+        self.assertLine(self.compare({**BUILD, **before}, {**BUILD, **after}, 1), '+ .r0{', '.r39{margin:39px}')
+
+    def test_a_long_file_changed_throughout_is_compared_in_seconds(self):
+        def sitemap(link):
+            urls = (f'<url><loc>https://example.com/p{n}/</loc>{link.format(n)}</url>' for n in range(1000))
+            return {**BUILD, 'sitemap-0.xml': '<urlset>' + ''.join(urls) + '</urlset>'}
+        out = self.compare(sitemap(''), sitemap('<xhtml:link hreflang="ja" href="https://example.com/ja/p{}/"/>'), 1,
+                           timeout=60)
+        self.assertLine(out, 'files changed: 1; distinct changes: 1000')
+
     def test_a_changed_binary_file_is_shown_as_binary(self):
         out = self.compare({**BUILD, 'og.png': b'\0\1'}, {**BUILD, 'og.png': b'\0\2\3'}, 1)
         self.assertLine(out, '+ binary, 3 bytes')
 
     def test_nothing_to_compare_is_an_error(self):
         for name, before, error in (('missing', None, 'no build folder'), ('no page', {'a.txt': ''}, 'no HTML page'),
-                                    ('cycle', {**BUILD, '_astro/x.Ab12Cd34.js': 'import"./nav.sfTAO5_a.js"'}, 'cycle')):
+                                    ('cycle', {**BUILD, '_astro/x.Ab12Cd34.js': 'import"./nav.sfTAO5_a.js"'}, 'cycle'),
+                                    ('twice', {**BUILD, '_astro/a/x.Ab12Cd34.js': 'y()'}, 'two assets named x.Ab12Cd34.js')):
             with self.subTest(name):
                 shutil.rmtree(self.tmp / 'before', ignore_errors=True)
                 if before is None:
@@ -121,7 +137,8 @@ class Compare(Case):
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         self.assertEqual(module.plain_of(b'Base.CIX-Jlc-.css'), b'Base.css')
-        for near in (b'Base.css', b'Base.CIX-Jlc.css', b'Base.CIX-Jlc-x.css'):
+        for near in (b'Base.css', b'Base.CIX-Jlc.css', b'Base.CIX-Jlc-x.css', b'Base.CIX!Jlc-.css', b'Base.CIX-Jlc-',
+                     b'.CIX-Jlc-.css'):
             self.assertEqual(module.plain_of(near), near)
         self.assertEqual(module.NAME.findall(b'"/_astro/Base.CIX-Jlc-.css.map"'), [b'_astro', b'Base.CIX-Jlc-.css.map'])
 
@@ -134,12 +151,13 @@ class Sites(Case):
         self.kit = self.tmp / 'sites' / 'kit'
         write(self.kit, {'package.json': '{"name": "site-kit"}', 'scripts/check_sites.py': SCRIPT.read_bytes()})
 
-    def site(self, name='site-a', *, spec=TAG, module='copy', build=COPIES, page=PAGE, test=None):
-        """Write a site: its package.json, the page its build copies, its installed kit
+    def site(self, name='site-a', *, spec=TAG, module='copy', build=COPIES, page=PAGE, test=None,
+             field='dependencies'):
+        """Write a site: its package.json (the kit in `field`), the page its build copies, its installed kit
         ('copy', a folder to link to, or None)."""
         site = self.kit.parent / name
         scripts = {'build': build, **({'test': test} if test is not None else {})}
-        write(site, {'package.json': json.dumps({'scripts': scripts, 'dependencies': {'site-kit': spec}}),
+        write(site, {'package.json': json.dumps({'scripts': scripts, field: {'site-kit': spec}}),
                      'out/index.html': page})
         installed = site / 'node_modules' / 'site-kit'
         if installed.is_symlink() or installed.is_file():
@@ -175,7 +193,7 @@ class Sites(Case):
 
     def test_the_sites_are_found_beside_the_kit(self):
         self.before('site-a')
-        self.before('site-b')
+        self.before('site-b', field='devDependencies')
         write(self.kit.parent / 'other', {'package.json': '{}'})
         out = self.check('after', '--release', status=0)
         self.assertLine(out, 'site-b: site-kit', TAG)
@@ -188,10 +206,14 @@ class Sites(Case):
                            (['before'], {'module': None}), (['after'], {'spec': LINK}),
                            (['after'], {'spec': LINK, 'module': other}), (['after', '--release'], {'module': self.kit})):
             with self.subTest(args=args, site=site):
-                self.before('site-z')  # a good site: nothing is built when another one is wrong
+                for name in ('site-a', 'site-z'):  # both ready, site-z right: only site-a's kit can stop the run
+                    self.before(name)
+                if args == ['after']:
+                    self.link('site-z')
                 shutil.rmtree(self.kit.parent / 'site-z' / 'dist')
                 out = self.check(*args, self.site(**site), self.kit.parent / 'site-z', status=2)
                 self.assertLine(out, 'nothing was built')
+                self.assertNotIn('  site-z:', out)
                 self.assertFalse((self.kit.parent / 'site-z' / 'dist').exists())
 
     def test_a_build_that_fails_or_writes_no_page_is_an_error(self):
@@ -203,6 +225,13 @@ class Sites(Case):
                 self.assertLine(self.check('before', site, status=2), error, site)
                 self.link(build=build)
                 self.assertLine(self.check('after', site, status=2), error)
+
+    def test_no_site_a_broken_package_json_or_a_folder_without_the_kit_is_an_error(self):
+        self.assertLine(self.check('before', status=2), 'no site found')
+        write(self.kit.parent / 'other', {'package.json': '{}'})
+        self.assertLine(self.check('before', self.kit.parent / 'other', status=2), "doesn't list site-kit")
+        write(self.kit.parent / 'broken', {'package.json': '{'})
+        self.assertLine(self.check('before', status=2), "can't read", 'broken')
 
     def test_after_needs_a_before_copy(self):
         self.assertLine(self.check('after', self.link(), status=2), 'run "before" first')
@@ -216,6 +245,8 @@ class Sites(Case):
         self.link('site-c', test=' ')
         out = self.check('after', status=1)
         self.assertLine(out, 'FAIL-MARKER')
+        self.assertNotIn('HEAD-MARKER', out)  # a failed suite's output is cut to its end
+        self.assertNotIn('extra.txt', out)  # site-b's test wrote it after the comparison
         self.assertLine(out, 'tests failed: site-a')
         self.assertLine(out, 'site-b: tests passed')
         self.assertLine(out, 'site-c: no test script')
