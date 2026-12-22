@@ -23,7 +23,7 @@ test('isScheduled: the build decides once, the dev server reads the clock', asyn
 });
 
 test('isDateAlone is true only for a whole day in UTC, and isoDate writes the UTC day', () => {
-  for (const [iso, alone] of [['2026-12-01T00:00:00.000Z', true], ['2026-12-01T23:59:59.999Z', false], ['2026-12-01T10:00:00+09:00', false], ['2026-12-01T09:30:00+09:00', false]]) {
+  for (const [iso, alone] of [['2026-12-01T00:00:00.000Z', true], ['2026-12-01T23:59:59.999Z', false], ['2026-12-01T06:00:00+05:00', false], ['2026-12-01T05:30:00+05:00', false]]) {
     assert.equal(isDateAlone(new Date(iso)), alone, iso);
   }
   assert.equal(isDateAlone(new Date(NaN)), false);
@@ -43,7 +43,7 @@ test('checkTranslations stops on the first field that differs from the original,
   for (const [entries, options, message] of [
     [[post('en'), post('ja'), post('es'), { id: 'en/post-2', data: { cover: '/2.avif' } }], title],
     [[post('en', { cover: '/2.avif' }), post('ja'), post('es')], title, `en.md: cover is "/2.avif", but in ja.md (the original) it is "/1.avif". ${RULE}`],
-    [[post('en', { publishDate: new Date('2026-01-15T18:31:00+09:00') }), post('ja')], title,
+    [[post('en', { publishDate: new Date('2026-01-15T14:31:00+05:00') }), post('ja')], title,
       `en.md: publishDate is "2026-01-15T09:31:00.000Z", but in ja.md (the original) it is "2026-01-15T09:30:00.000Z". ${RULE}`],
     [[post('en', { extra: 1 }), post('ja')], title, `en.md: extra is 1, but in ja.md (the original) it is (not set). ${RULE}`],
     [[post('en'), post('ja', { extra: 1 })], title, `en.md: extra is (not set), but in ja.md (the original) it is 1. ${RULE}`],
