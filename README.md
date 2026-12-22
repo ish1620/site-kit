@@ -2,8 +2,8 @@
 
 Shared Astro building blocks for a few personal sites. Each block is built the same way on every
 site; each site sets its look with `--kit-*` CSS variables. Made for those sites; not a
-general-purpose package. What each block takes and does is in the comments at the top of its file
-in `src/`.
+general-purpose package. What each block takes and does is in the comments of its file in
+`src/`.
 
 ## Blocks
 
