@@ -20,7 +20,7 @@ TAG, LINK = 'github:someone/site-kit#v1.0.0', 'file:../kit'
 COPIES = '''node -e "require('fs').cpSync('out','dist',{recursive:true})"'''
 NOTHING, FAILS = 'node -e ""', 'node -e "process.exit(3)"'
 PASSES = '''node -e "require('fs').writeFileSync('dist/extra.txt','')"'''  # as a test that builds again may
-FAILING = '''node -e "console.log('HEAD-'+'MARKER'+'x'.repeat(4000));console.log('FAIL-'+'MARKER');process.exit(1)"'''
+FAILING = '''node -e "console.log('HEAD-'+'MARKER'+'x'.repeat(4000));console.log('FAIL-'+'MARKER');process.exitCode=1"'''
 
 
 def write(root: Path, files: dict):
