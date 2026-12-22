@@ -49,7 +49,7 @@ PLAIN = re.compile(rb'[^;{},\n]*[;{},\n]|[^;{},\n]+')
 
 
 class CheckError(Exception):
-    """Nothing could be compared: main() prints the reason and returns 2."""
+    """The check stopped short: main() prints the reason and returns 2."""
 
 
 def plain_of(name: bytes) -> bytes:
