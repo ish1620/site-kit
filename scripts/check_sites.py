@@ -12,10 +12,11 @@ dist/ moved aside, so a build that writes nothing can't pass the old one.
 
 The comparison is exact, except that a hashed name in _astro/ is read as the name without its hash
 and a digest of the file's content, the names it holds read the same way: a hash that moved with no
-change in content counts as the same, a changed file it reaches doesn't. Each distinct change is
-printed once and in full, with how many files share it and the first of them: a change made the same
-way on every page is one entry, one whose text differs from page to page (each page's own address,
-say) an entry per page. Read every entry.
+change in content counts as the same, a changed file it reaches doesn't. Every file only one build
+has is named, the assets first, and so is a changed asset whose name without its hash another asset
+shares. Each distinct change in the rest is printed once and in full, with how many files share it
+and the first of them: a change made the same way on every page is one entry, one whose text differs
+from page to page (each page's own address, say) an entry per page. Read every entry.
 
 Exit status: 0 when nothing differs and no site's tests fail (a site with no test script is named);
 1 when something differs or a suite fails; 2 when the check stopped short: a usage error, no site,
@@ -135,9 +136,9 @@ def shown(data: bytes) -> str:
 def compare(before: Path, after: Path) -> bool:
     """Print what differs between two build folders; return True if nothing does."""
     b, a = Build(before), Build(after)
-    gone, new = sorted(map(str, b.files - a.files)), sorted(map(str, a.files - b.files))
     pairs = [(f, b.root / f, a.root / f) for f in sorted(b.files & a.files)]
     lost, added = b.unmatched(a), a.unmatched(b)
+    gone, new = [], []  # the files only one build has, the assets first: fewer, and easy to miss
     for plain in sorted({plain_of(n) for n in lost + added}):
         olds, news = [n for n in lost if plain_of(n) == plain], [n for n in added if plain_of(n) == plain]
         if len(olds) == len(news) == 1:  # one file of that name changed: show how
@@ -145,6 +146,8 @@ def compare(before: Path, after: Path) -> bool:
         else:
             gone += [f'_astro/{n.decode()}' for n in olds]
             new += [f'_astro/{n.decode()}' for n in news]
+    gone += sorted(map(str, b.files - a.files))
+    new += sorted(map(str, a.files - b.files))
     changes, changed = {}, 0
     for f, path_b, path_a in pairs:
         raw_b, raw_a = path_b.read_bytes(), path_a.read_bytes()
@@ -166,7 +169,7 @@ def compare(before: Path, after: Path) -> bool:
     print(f'  pages compared: {sum(f.suffix == ".html" for f, _, _ in pairs)}')
     for label, names in (('only before', gone), ('only after', new)):
         if names:
-            print(f'  {label} ({len(names)}): ' + ', '.join(names[:20]) + (' …' if len(names) > 20 else ''))
+            print(f'  {label} ({len(names)}): ' + ', '.join(names))
     if changed:
         print(f'  files changed: {changed}; distinct changes: {len(changes)}')
     for (removed, put), (times, files, first, context) in changes.items():

@@ -104,7 +104,11 @@ class Compare(Case):
         after = {f'{n}/index.html': PAGE.replace('<h1>Home', f'<h1>Home {n}') for n in range(120)}
         rules = ''.join(f'.r{n}{{margin:{n}px}}' for n in range(40))  # the last change, and a long one
         after['_astro/Base.CIX-Jlc-.css'] = 'a{color:red}' + rules + 'b{color:blue}'
-        self.assertLine(self.compare({**BUILD, **before}, {**BUILD, **after}, 1), '+ .r0{', '.r39{margin:39px}')
+        after.update({f'new/{n:02}.html': PAGE for n in range(25)})  # 25 new pages, then a new asset
+        after['_astro/Pager.Ab12Cd34.css'] = 'p{margin:0}'
+        out = self.compare({**BUILD, **before}, {**BUILD, **after}, 1)
+        self.assertLine(out, '+ .r0{', '.r39{margin:39px}')
+        self.assertLine(out, 'only after (26): _astro/Pager.Ab12Cd34.css, new/00.html', 'new/24.html')
 
     def test_a_long_file_changed_throughout_is_compared_in_seconds(self):
         def sitemap(link):
