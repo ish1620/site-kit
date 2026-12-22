@@ -56,7 +56,7 @@ test('an image becomes an enclosure read from public/; a missing file, a folder 
     process.chdir(cwd);
     rmSync(dir, { recursive: true, force: true });
   });
-  mkdirSync(join(dir, 'public', 'folder.jpg'), { recursive: true });
+  for (const folder of ['folder.jpg', 'folder']) mkdirSync(join(dir, 'public', folder), { recursive: true });
   for (const [name, size] of [['a.jpg', 1], ['b.jpeg', 2], ['c.png', 3], ['d.JPG', 4], ['e.webp', 5]]) writeFileSync(join(dir, 'public', name), Buffer.alloc(size));
   process.chdir(dir);
   const enclosures = (...images) => options('en', { items: images.map((image) => ({ title: 'A', link: '/a/', image })) }).items.map((item) => item.enclosure);
@@ -66,7 +66,7 @@ test('an image becomes an enclosure read from public/; a missing file, a folder 
     { url: `${ORIGIN}/c.png`, length: 3, type: 'image/png' },
     { url: `${ORIGIN}/d.JPG`, length: 4, type: 'image/jpeg' },
   ]);
-  for (const [image, why] of [['/missing/a.jpg', 'not found'], ['/folder.jpg', 'not a file'], ['/e.webp', 'unsupported']]) {
+  for (const [image, why] of [['/missing/a.jpg', 'not found'], ['/folder.jpg', 'not a file'], ['/folder', 'not a file'], ['/e.webp', 'unsupported']]) {
     assert.throws(() => enclosures(image), (error) => error.message.includes(`"${image}"`) && error.message.includes(why), image);
   }
 });

@@ -28,7 +28,7 @@ test('only a plain click on a language link chooses its language', () => {
   ]) assert.equal(chosenLanguage({ button: 0, ...event }), undefined, why);
 });
 
-test('in a browser: one listener from two copies; it saves a choice, and a blocked storage breaks nothing', async (t) => {
+test('in a browser: one listener from two copies; it saves the choice of a plain click, and a blocked storage breaks nothing', async (t) => {
   const listeners = [];
   globalThis.document = { addEventListener: (type, fn) => listeners.push([type, fn]) };
   try {
@@ -38,11 +38,12 @@ test('in a browser: one listener from two copies; it saves a choice, and a block
     delete globalThis.document;
   }
   assert.deepEqual(listeners.map(([type]) => type), ['click']);
-  const click = (target) => listeners[0][1]({ target, button: 0 });
+  const click = (target, keys = {}) => listeners[0][1]({ target, button: 0, ...keys });
   const saved = {};
   t.after(() => delete globalThis.localStorage);
   globalThis.localStorage = { setItem: (key, value) => { saved[key] = value; } };
   click(link({ href: '/a/' }));
+  click(link({ 'data-lang': 'ja' }), { metaKey: true });
   assert.deepEqual(saved, {});
   click(link({ 'data-lang': 'ja' }));
   assert.deepEqual(saved, { lang: 'ja' });

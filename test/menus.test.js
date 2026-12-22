@@ -87,7 +87,7 @@ test('in a browser: one set of listeners from two copies, closing the menus on a
   } finally {
     delete globalThis.document;
   }
-  assert.deepEqual(Object.entries(listeners).map(([type, fns]) => [type, fns.length]), [['pointerdown', 1], ['click', 1], ['keydown', 1]]);
+  assert.deepEqual(Object.fromEntries(Object.entries(listeners).map(([type, fns]) => [type, fns.length])), { pointerdown: 1, click: 1, keydown: 1 });
   const menus = [w.langMenu, w.picker, w.notes, w.plain];
   const open = (ids) => { for (const menu of menus) menu.open = ids.split(' ').includes(menu.attrs.id); };
   const stillOpen = (type, event) => {

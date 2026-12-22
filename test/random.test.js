@@ -47,6 +47,7 @@ test('randomAddress: equal odds over the other addresses, an address the same ho
     [['año'], '', 0, 'año'],
     [['año', 'té', 'sí'], 'a%C3%B1o', 0, 'té'],
     [['año', 'té', 'sí'], 'a%C3%B1o', 0.999999, 'sí'],
+    [['año', 'té', 'sí'], '', 0.5, 'té'],
     [['año', 'té'], encodeURIComponent(decomposed), 0, 'té'],
     [[decomposed, 'té'], 'a%C3%B1o', 0, 'té'],
     [['año', 'té'], '%broken', 0, 'año'],
@@ -56,6 +57,7 @@ test('randomAddress: equal odds over the other addresses, an address the same ho
 test('the jump: to a listed address under home, never the referring page, or home when none is left', () => {
   for (const [options, jump] of [
     [{ addresses: ['año', 'té'], referrer: `${ORIGIN}/a%C3%B1o/` }, '/t%C3%A9/'],
+    [{ addresses: ['año', 'té'], referrer: `${ORIGIN}/a1/`, random: () => 0.999999 }, '/t%C3%A9/'],
     [{ addresses: ['001', '002'], home: '/ja/', referrer: `${ORIGIN}/ja/001/` }, '/ja/002/'],
     [{ addresses: ['001'], home: '/ja/', referrer: `${ORIGIN}/ja/001/` }, '/ja/'],
   ]) assert.equal(runRandom(options).jump, jump, JSON.stringify(options));

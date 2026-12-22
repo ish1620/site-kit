@@ -29,6 +29,7 @@ test('lineBreaks: a line break in a text becomes a break, the spaces and tabs be
     const calls = [];
     lineBreaks.text(node, { replaceNode: (...args) => calls.push(args) });
     assert.deepEqual(calls, nodes ? [[node, nodes]] : [], JSON.stringify(value));
+    if (nodes) assert.equal(calls[0][0], node, 'the node itself is replaced');
   }
 });
 
@@ -122,7 +123,7 @@ test('a link or an image written by reference stops the build, naming the file a
     { message: `${FILE}: an image is written with its address, ![alt](/address), not by reference: ![A flow][Flow]` });
 });
 
-test('a text with no file stops the build, so that a refusal can name it', () => {
+test('a text with no file stops the build, so that a refusal can name it; one with a file goes on', () => {
   const { image, ctx } = imageIn(root(), paragraph());
   const noFile = { ...ctx, fileURL: null };
   for (const run of [
@@ -131,4 +132,5 @@ test('a text with no file stops the build, so that a refusal can name it', () =>
     () => noRawHtml.before(root(), noFile),
     () => noRawHtml.html({ type: 'html', value: '<b>' }, noFile),
   ]) assert.throws(run, /^Error: a Markdown text with no file/);
+  for (const rule of [figures(() => MADE), noRawHtml]) assert.doesNotThrow(() => rule.before(root(), ctx));
 });

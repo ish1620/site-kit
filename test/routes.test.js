@@ -18,17 +18,17 @@ test("robotsTxt allows everything and gives the sitemap's full address, as plain
   assert.throws(() => robotsTxt(undefined), /set `site` in astro\.config\.mjs/);
 });
 
-async function visit({ referrer = '', saved = null, localStorage = { getItem: (key) => (key === 'lang' ? saved : null) } } = {}) {
+// `storage` is how the page reads localStorage: it throws where storage is blocked.
+async function visit({ referrer = '', saved = null, storage = () => ({ getItem: (key) => (key === 'lang' ? saved : null) }) } = {}) {
   const jumps = [];
   const timers = [];
   const style = { visibility: '' };
-  vm.runInNewContext(await langRedirect(i18n).text(), {
+  vm.runInNewContext(await langRedirect(i18n).text(), Object.defineProperty({
     URL,
-    localStorage,
     document: { referrer, documentElement: { style } },
     location: { origin: ORIGIN, search: '?from=mail', hash: '#top', replace: (address) => jumps.push(address) },
     setTimeout: (callback, delay) => timers.push({ callback, delay }),
-  });
+  }, 'localStorage', { get: storage }));
   return { jumps, timers, style };
 }
 const NOTHING = { jumps: [], timers: [], style: { visibility: '' } };
@@ -52,5 +52,6 @@ test('the redirect does nothing when no other language of the site is saved, or 
   for (const saved of [null, '', 'en', 'zh', 'JA', 'ja ', '/ja/', 'toString', '__proto__']) {
     assert.deepEqual(await visit({ saved }), NOTHING, String(saved));
   }
-  assert.deepEqual(await visit({ localStorage: { getItem() { throw new Error('blocked'); } } }), NOTHING);
+  const blocked = () => { throw new Error('blocked'); };
+  for (const storage of [() => ({ getItem: blocked }), blocked]) assert.deepEqual(await visit({ storage }), NOTHING);
 });

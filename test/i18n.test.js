@@ -1,6 +1,7 @@
 // i18n.js: the addresses built from a site's languages, and the kit's words in every language.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { LANGUAGES, defineLocales } from '../src/i18n.js';
 
 test('the default language has no prefix, wherever it stands in the list; every address ends in a slash; the sitemap tags each version', () => {
@@ -26,7 +27,9 @@ test("every kit language is there for any site, each with every one of the kit's
   const one = defineLocales({ locales: ['en'], defaultLocale: 'en' });
   assert.deepEqual(Object.keys(one.KIT_UI), ['en']);
   assert.equal(one.LANGUAGES, LANGUAGES);
-  const keys = Object.keys(LANGUAGES.en.ui).sort();
+  // The words the KitUI type in i18n.d.ts promises the sites.
+  const kitUI = readFileSync(new URL('../src/i18n.d.ts', import.meta.url), 'utf8').match(/^export interface KitUI \{\n([\s\S]*?)\n\}/m)[1];
+  const keys = [...kitUI.matchAll(/^ {2}(\w+): string;$/gm)].map(([, key]) => key).sort();
   for (const [code, { ui }] of Object.entries(LANGUAGES)) {
     assert.deepEqual(Object.keys(ui).sort(), keys, code);
     for (const key of keys) assert.ok(ui[key].trim(), `${code} ${key}`);
