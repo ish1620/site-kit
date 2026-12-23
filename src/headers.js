@@ -14,9 +14,13 @@ const SECURITY = `# Written by site-kit's securityHeaders() (src/headers.js) ahe
 # Security headers, applied by Cloudflare (Workers static assets read this file).
 /*
   # Everything comes from the site itself: no inline styles or scripts (astro.config.mjs keeps them
-  # in files), no data: images, no forms. Anything Cloudflare injects (Web Analytics, Rocket Loader)
-  # would be blocked too: add its address here if you ever turn one on.
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests
+  # in files), no data: images, no forms. One exception: Cloudflare's Web Analytics, which
+  # Cloudflare adds to every page. Its script loads from a versioned path below /beacon.min.js/ (a
+  # source path without a slash at its end would match that exact path only). It reports to the
+  # site's own /cdn-cgi/rum: connect-src 'self' allows that, and any other request to the site.
+  # Whatever else Cloudflare adds is judged by its address: an inline script, or one from another
+  # host, is blocked; a script it serves from the site's own address (/cdn-cgi/) passes as 'self'.
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://static.cloudflareinsights.com/beacon.min.js/; connect-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
