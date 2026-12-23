@@ -21,10 +21,6 @@ export function languagesOf(entries, slug, locales) {
   return locales.filter((lang) => entries.some((entry) => langOf(entry) === lang && slugOf(entry) === slug));
 }
 
-// The front matter at the top of a content file: a line `---`, the lines, a line `---`.
-// The publish block finds a post's front matter with this same pattern.
-export const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---[\t ]*(\r?\n|$)/;
-
 // True when `date` is a whole day in UTC, for a schema's check. The front matter's parser hands
 // the schema a Date at midnight UTC for a date alone; a time of day is not that, and an invalid
 // Date is not either.
@@ -32,8 +28,8 @@ export function isDateAlone(date) {
   return date instanceof Date && date.getTime() % 86_400_000 === 0;
 }
 
-// The date as written, `2026-12-01`, in UTC: for `<time datetime>`, structured data and the
-// publish block. The last instant of a UTC day is still that day.
+// The date as written, `2026-12-01`, in UTC: for `<time datetime>` and structured data. The last
+// instant of a UTC day is still that day.
 export function isoDate(date) {
   return date.toISOString().slice(0, 10);
 }

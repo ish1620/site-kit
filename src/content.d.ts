@@ -19,11 +19,8 @@ export declare function languagesOf<L extends string>(entries: readonly { id: st
 /** True when `date` is a whole day in UTC, for a schema's check. A time of day and an invalid Date are false. */
 export declare function isDateAlone(date: Date): boolean;
 
-/** The date as written, `2026-12-01` (UTC): for `<time datetime>`, structured data and the publish block. */
+/** The date as written, `2026-12-01` (UTC): for `<time datetime>` and structured data. */
 export declare function isoDate(date: Date): string;
-
-/** The front matter at the top of a content file: a line `---`, the lines, a line `---`. */
-export declare const FRONT_MATTER: RegExp;
 
 export interface TranslationCheck {
   /** Fields that may differ between languages (the translated ones). */

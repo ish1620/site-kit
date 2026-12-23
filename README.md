@@ -11,9 +11,6 @@ general-purpose package. What each block takes and does is in the comments of it
 - `site-kit/content`: helpers for content kept in one folder per language (`<lang>/<slug>.md`),
   among them `checkTranslations()`, which stops a build when a translation's front matter differs
   from the original's beyond the translated fields.
-- `site-kit/publish`: `publishPost()` dates every language version of a post today and takes off
-  `draft: true`, runs the site's build, checks each version's page and feed, and puts every changed
-  file back when anything fails.
 - `site-kit/SiteHead.astro`: the tags a page's `<head>` starts with.
 - `site-kit/SkipLink.astro`: "Skip to content", shown on keyboard focus.
 - `site-kit/SiteHeader.astro`: a sticky header, the site's name or logo in its slot, the language
